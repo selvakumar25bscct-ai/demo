@@ -26,6 +26,154 @@ final class FeedingPointService extends SqliteEntityService<FeedingPointModel> {
     });
   }
 
+  Future<List<FeedingPointModel>> getForAdministrator(AuthUser user) async {
+    _requireAdministrator(user);
+    final database = await databaseService.database;
+    final rows = await database.query(
+      tableName,
+      orderBy:
+          "CASE registration_status WHEN 'pending' THEN 0 "
+          "WHEN 'rejected' THEN 1 ELSE 2 END, id DESC",
+    );
+    return rows.map(fromDatabaseRow).toList(growable: false);
+  }
+
+  Future<List<FeedingPointApprovalHistory>> getApprovalHistory(
+    AuthUser user,
+    String feedingPointId,
+  ) async {
+    _requireAdministrator(user);
+    final id = _parseFeedingPointId(feedingPointId);
+    final database = await databaseService.database;
+    final rows = await database.rawQuery(
+      '''
+      SELECT history.*, users.full_name AS actor_name
+      FROM feeding_point_approval_history AS history
+      JOIN users ON users.id = history.actor_user_id
+      WHERE history.feeding_point_id = ?
+      ORDER BY history.created_at DESC, history.id DESC
+      ''',
+      [id],
+    );
+    return rows
+        .map(FeedingPointApprovalHistory.fromDatabaseRow)
+        .toList(growable: false);
+  }
+
+  Future<FeedingPointModel> reviewForAdministrator(
+    AuthUser user,
+    String feedingPointId, {
+    required String registrationStatus,
+    String? rejectionReason,
+  }) async {
+    _requireAdministrator(user);
+    if (registrationStatus != 'approved' && registrationStatus != 'rejected') {
+      throw const ValidationException(
+        'Choose approved or rejected for the review decision.',
+      );
+    }
+    final reason = rejectionReason?.trim();
+    if (registrationStatus == 'rejected' &&
+        (reason == null || reason.isEmpty)) {
+      throw const ValidationException(
+        'A rejection reason is required when rejecting a feeding point.',
+      );
+    }
+
+    final database = await databaseService.database;
+    return database.transaction((transaction) async {
+      final reviewerId = await _ensureLocalUser(transaction, user);
+      final id = _parseFeedingPointId(feedingPointId);
+      final rows = await transaction.query(
+        tableName,
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        throw NotFoundException('$tableName record not found.');
+      }
+      final existing = rows.single;
+      if (existing['registration_status'] != 'pending') {
+        throw const ValidationException(
+          'Only pending feeding points can be reviewed.',
+        );
+      }
+      final status = registrationStatus == 'approved' ? 'active' : 'inactive';
+      await transaction.update(
+        tableName,
+        {
+          'registration_status': registrationStatus,
+          'rejection_reason': registrationStatus == 'rejected' ? reason : null,
+          'status': status,
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await _insertApprovalHistory(
+        transaction,
+        feedingPointId: id,
+        actorId: reviewerId,
+        previousRegistrationStatus: existing['registration_status']! as String,
+        registrationStatus: registrationStatus,
+        previousStatus: existing['status']! as String,
+        status: status,
+        rejectionReason: registrationStatus == 'rejected' ? reason : null,
+      );
+      return _getById(transaction, id);
+    });
+  }
+
+  Future<FeedingPointModel> updateStatusForAdministrator(
+    AuthUser user,
+    String feedingPointId, {
+    required String status,
+  }) async {
+    _requireAdministrator(user);
+    if (status != 'active' && status != 'inactive') {
+      throw const ValidationException('Choose active or inactive status.');
+    }
+
+    final database = await databaseService.database;
+    return database.transaction((transaction) async {
+      final reviewerId = await _ensureLocalUser(transaction, user);
+      final id = _parseFeedingPointId(feedingPointId);
+      final rows = await transaction.query(
+        tableName,
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        throw NotFoundException('$tableName record not found.');
+      }
+      final existing = rows.single;
+      if (existing['registration_status'] != 'approved') {
+        throw const ValidationException(
+          'Only approved feeding points can be activated or deactivated.',
+        );
+      }
+      final previousStatus = existing['status']! as String;
+      if (previousStatus == status) return fromDatabaseRow(existing);
+      await transaction.update(
+        tableName,
+        {'status': status},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await _insertApprovalHistory(
+        transaction,
+        feedingPointId: id,
+        actorId: reviewerId,
+        previousRegistrationStatus: existing['registration_status']! as String,
+        registrationStatus: existing['registration_status']! as String,
+        previousStatus: previousStatus,
+        status: status,
+      );
+      return _getById(transaction, id);
+    });
+  }
+
   Future<FeedingPointModel> createForUser(
     AuthUser user,
     FeedingPointModel item,
@@ -46,8 +194,19 @@ final class FeedingPointService extends SqliteEntityService<FeedingPointModel> {
       await _checkDuplicate(transaction, submission);
       final row = submission.toDatabaseRow()
         ..remove('id')
-        ..['registration_status'] = 'pending';
+        ..['registration_status'] = 'pending'
+        ..['rejection_reason'] = null
+        ..['status'] = 'inactive';
       final id = await transaction.insert(tableName, row);
+      await _insertApprovalHistory(
+        transaction,
+        feedingPointId: id,
+        actorId: localUserId,
+        previousRegistrationStatus: null,
+        registrationStatus: 'pending',
+        previousStatus: null,
+        status: 'inactive',
+      );
       final rows = await transaction.query(
         tableName,
         where: 'id = ?',
@@ -96,12 +255,23 @@ final class FeedingPointService extends SqliteEntityService<FeedingPointModel> {
         ..remove('id')
         ..remove('created_at')
         ..remove('updated_at')
-        ..['registration_status'] = 'pending';
+        ..['registration_status'] = 'pending'
+        ..['rejection_reason'] = null
+        ..['status'] = 'inactive';
       await transaction.update(
         tableName,
         row,
         where: 'id = ?',
         whereArgs: [id],
+      );
+      await _insertApprovalHistory(
+        transaction,
+        feedingPointId: id,
+        actorId: localUserId,
+        previousRegistrationStatus: existing['registration_status']! as String,
+        registrationStatus: 'pending',
+        previousStatus: existing['status']! as String,
+        status: 'inactive',
       );
       final updatedRows = await transaction.query(
         tableName,
@@ -192,6 +362,46 @@ final class FeedingPointService extends SqliteEntityService<FeedingPointModel> {
     DashboardRole.volunteer => 'volunteer',
     DashboardRole.communityMember => 'community_member',
   };
+
+  Future<void> _insertApprovalHistory(
+    DatabaseExecutor database, {
+    required int feedingPointId,
+    required int actorId,
+    required String? previousRegistrationStatus,
+    required String registrationStatus,
+    required String? previousStatus,
+    required String status,
+    String? rejectionReason,
+  }) async {
+    await database.insert('feeding_point_approval_history', {
+      'feeding_point_id': feedingPointId,
+      'actor_user_id': actorId,
+      'previous_registration_status': previousRegistrationStatus,
+      'registration_status': registrationStatus,
+      'previous_status': previousStatus,
+      'status': status,
+      'rejection_reason': rejectionReason,
+    });
+  }
+
+  Future<FeedingPointModel> _getById(DatabaseExecutor database, int id) async {
+    final rows = await database.query(
+      tableName,
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) throw NotFoundException('$tableName record not found.');
+    return fromDatabaseRow(rows.single);
+  }
+
+  void _requireAdministrator(AuthUser user) {
+    if (user.role != DashboardRole.administrator) {
+      throw const AuthorizationException(
+        'Administrator access is required to review feeding points.',
+      );
+    }
+  }
 
   void _validateFeedingPoint(FeedingPointModel item) {
     final message = item.validate();

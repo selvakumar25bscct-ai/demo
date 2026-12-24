@@ -6,6 +6,7 @@ import 'package:strayspark/providers/onboarding_provider.dart';
 import 'package:strayspark/providers/profile_provider.dart';
 import 'package:strayspark/routes/app_routes.dart';
 import 'package:strayspark/screens/dashboard_screen.dart';
+import 'package:strayspark/screens/feeding_point_approval_screen.dart';
 import 'package:strayspark/screens/feeding_point_screen.dart';
 import 'package:strayspark/screens/forgot_password_screen.dart';
 import 'package:strayspark/screens/home_screen.dart';
@@ -152,12 +153,18 @@ abstract final class AppRouter {
             (_) => LoginScreen(authProvider: authProvider),
           );
         }
+        final user = authProvider.currentUser!;
         return _buildRoute(
           settings,
-          (_) => FeedingPointScreen(
-            authProvider: authProvider,
-            feedingPointProvider: feedingPointProvider,
-          ),
+          (_) => user.role == DashboardRole.administrator
+              ? FeedingPointApprovalScreen(
+                  authProvider: authProvider,
+                  feedingPointProvider: feedingPointProvider,
+                )
+              : FeedingPointScreen(
+                  authProvider: authProvider,
+                  feedingPointProvider: feedingPointProvider,
+                ),
         );
       case null:
         return _buildRoute(settings, (_) => const HomeScreen());

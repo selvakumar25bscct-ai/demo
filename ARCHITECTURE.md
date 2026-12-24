@@ -88,6 +88,7 @@ lib/
     dashboard_screen.dart
     profile_screen.dart
     feeding_point_screen.dart
+    feeding_point_approval_screen.dart
     onboarding_screen.dart
     splash_screen.dart
     welcome_screen.dart
@@ -198,7 +199,10 @@ UI (screens / widgets)
   - `feeding_points`: creator user and optional server-account ID, required
     name/address/animal type/feeding requirements, animal count, optional
     bounded latitude/longitude pair and location-photo bytes, approval status,
-    operational status, and timestamps.
+    rejection reason, operational status, and timestamps.
+  - `feeding_point_approval_history`: feeding point, reviewing administrator,
+    previous and resulting approval/operational statuses, optional rejection
+    reason, and decision timestamp.
   - `feeding_schedules`: feeding point, creator, required start/end times,
     optional notes, status, and timestamps.
   - `volunteer_assignments`: schedule, volunteer, assigning user, status,
@@ -227,7 +231,10 @@ UI (screens / widgets)
   roles are managed separately by the Dart auth server.
 - Feeding point registrations are stored in the same SQLite database. Their
   status is `pending`, `approved`, or `rejected`; editing a submission sends it
-  back to `pending`. Location photographs are stored as bounded SQLite BLOBs.
+  back to `pending`. Administrator review decisions and operational status
+  changes are recorded in `feeding_point_approval_history`. Only approved and
+  active points can be scheduled; SQLite insert/update triggers enforce this
+  constraint. Location photographs are stored as bounded SQLite BLOBs.
   Authenticated accounts are linked to local user rows for existing foreign-key
   relationships using an auth-managed marker, never a copied password or token.
 - `SqliteEntityService<T>` implements typed create/read/list/update/delete
@@ -253,6 +260,10 @@ UI (screens / widgets)
 - Feeding point registration is available from the dashboard, stores records
   through the provider/repository/service layers, and scopes viewing and edits
   to the submitting account.
+- The administrator Feeding points destination loads all submissions, shows
+  their submitted details and photographs, and supports approval, rejection
+  with a required reason, and active/inactive status changes through the same
+  database-backed provider/repository/service layers.
 - The dashboard interface selector is a preview, not authorization. Account
   identity, permissions, and live dashboard data require later service work.
 - `lib/dev/dashboard_preview_data.dart` contains temporary, immutable UI

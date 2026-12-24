@@ -5,6 +5,7 @@ export 'home_screen.dart';
 export 'dashboard_role_selection_screen.dart';
 export 'dashboard_screen.dart';
 export 'feeding_point_screen.dart';
+export 'feeding_point_approval_screen.dart';
 export 'login_screen.dart';
 export 'registration_screen.dart';
 export 'forgot_password_screen.dart';

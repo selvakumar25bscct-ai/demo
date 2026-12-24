@@ -95,6 +95,8 @@ final class SqliteDatabaseService implements DatabaseService {
           await DatabaseSchema.createAuthUserLinks(database);
         case 3:
           await DatabaseSchema.migrateFeedingPoints(database);
+        case 4:
+          await DatabaseSchema.migrateFeedingPointApprovals(database);
         default:
           throw StateError(
             'No database migration exists for version $version.',

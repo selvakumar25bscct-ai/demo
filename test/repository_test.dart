@@ -67,6 +67,8 @@ void main() {
         address: '10 Maple Street',
         latitude: 40.1,
         longitude: -73.9,
+        registrationStatus: 'approved',
+        status: 'active',
       ),
     )).valueOrNull!;
 

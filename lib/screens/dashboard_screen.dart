@@ -7,6 +7,7 @@ import 'package:strayspark/providers/auth_provider.dart';
 import 'package:strayspark/providers/feeding_point_provider.dart';
 import 'package:strayspark/providers/profile_provider.dart';
 import 'package:strayspark/routes/app_routes.dart';
+import 'package:strayspark/screens/feeding_point_approval_screen.dart';
 import 'package:strayspark/screens/feeding_point_screen.dart';
 import 'package:strayspark/screens/profile_screen.dart';
 import 'package:strayspark/widgets/app_card.dart';
@@ -146,6 +147,13 @@ class _DashboardTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (_isFeedingPoints) {
+      if (role == DashboardRole.administrator) {
+        return FeedingPointApprovalScreen(
+          authProvider: authProvider,
+          feedingPointProvider: feedingPointProvider,
+          showScaffold: false,
+        );
+      }
       return FeedingPointScreen(
         authProvider: authProvider,
         feedingPointProvider: feedingPointProvider,

@@ -117,6 +117,154 @@ void main() {
     },
   );
 
+  test('administrator decisions persist reasons, history, status, and schedule access', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'strayspark-feeding-point-approval-',
+    );
+    final databaseService = _databaseAt(directory);
+    addTearDown(() async {
+      await databaseService.close();
+      await directory.delete(recursive: true);
+    });
+    final repository = FeedingPointRepository(
+      service: FeedingPointService(databaseService: databaseService),
+    );
+    final owner = _user('member-1', 'member@example.org');
+    final administrator = AuthUser(
+      id: 'admin-1',
+      fullName: 'Test Administrator',
+      email: 'admin@example.org',
+      phoneNumber: '+15550000003',
+      role: DashboardRole.administrator,
+      status: 'active',
+    );
+    final point = (await repository.createForUser(
+      owner,
+      _point(name: 'Review point', address: '10 Review Road'),
+    )).valueOrNull!;
+
+    expect(point.registrationStatus, 'pending');
+    expect(point.status, 'inactive');
+    expect(
+      (await repository.getForAdministrator(owner)).errorOrNull,
+      isA<AuthorizationException>(),
+    );
+    expect(
+      (await repository.reviewForAdministrator(
+        administrator,
+        point.id,
+        registrationStatus: 'rejected',
+      )).errorOrNull,
+      isA<ValidationException>(),
+    );
+
+    final database = await databaseService.database;
+    final blockedSchedule = database.insert('feeding_schedules', {
+      'feeding_point_id': int.parse(point.id),
+      'created_by_user_id': int.parse(point.createdByUserId),
+      'scheduled_start': '2027-01-01T17:00:00.000Z',
+      'scheduled_end': '2027-01-01T18:00:00.000Z',
+    });
+    await expectLater(blockedSchedule, throwsException);
+
+    final approved = (await repository.reviewForAdministrator(
+      administrator,
+      point.id,
+      registrationStatus: 'approved',
+    )).valueOrNull!;
+    expect(approved.registrationStatus, 'approved');
+    expect(approved.status, 'active');
+
+    final approvedScheduleId = await database.insert('feeding_schedules', {
+      'feeding_point_id': int.parse(point.id),
+      'created_by_user_id': int.parse(point.createdByUserId),
+      'scheduled_start': '2027-01-02T17:00:00.000Z',
+      'scheduled_end': '2027-01-02T18:00:00.000Z',
+    });
+
+    final inactive = (await repository.updateStatusForAdministrator(
+      administrator,
+      point.id,
+      status: 'inactive',
+    )).valueOrNull!;
+    expect(inactive.status, 'inactive');
+    await expectLater(
+      database.insert('feeding_schedules', {
+        'feeding_point_id': int.parse(point.id),
+        'created_by_user_id': int.parse(point.createdByUserId),
+        'scheduled_start': '2027-01-03T17:00:00.000Z',
+        'scheduled_end': '2027-01-03T18:00:00.000Z',
+      }),
+      throwsException,
+    );
+    await expectLater(
+      database.update(
+        'feeding_schedules',
+        {'notes': 'Reschedule this visit'},
+        where: 'id = ?',
+        whereArgs: [approvedScheduleId],
+      ),
+      throwsException,
+    );
+
+    final history = (await repository.getApprovalHistory(
+      administrator,
+      point.id,
+    )).valueOrNull!;
+    expect(history, hasLength(3));
+    expect(history.first.previousStatus, 'active');
+    expect(history.first.status, 'inactive');
+    expect(history[1].registrationStatus, 'approved');
+    expect(history.last.actorName, owner.fullName);
+    expect(history.first.actorName, administrator.fullName);
+    expect(history[1].actorName, administrator.fullName);
+  });
+
+  test(
+    'rejection requires and persists a reason in the location record',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'strayspark-feeding-point-rejection-',
+      );
+      final databaseService = _databaseAt(directory);
+      addTearDown(() async {
+        await databaseService.close();
+        await directory.delete(recursive: true);
+      });
+      final repository = FeedingPointRepository(
+        service: FeedingPointService(databaseService: databaseService),
+      );
+      final owner = _user('member-1', 'member@example.org');
+      final administrator = AuthUser(
+        id: 'admin-1',
+        fullName: 'Test Administrator',
+        email: 'admin@example.org',
+        phoneNumber: '+15550000003',
+        role: DashboardRole.administrator,
+        status: 'active',
+      );
+      final point = (await repository.createForUser(
+        owner,
+        _point(name: 'Rejected point', address: '20 Review Road'),
+      )).valueOrNull!;
+
+      final rejected = (await repository.reviewForAdministrator(
+        administrator,
+        point.id,
+        registrationStatus: 'rejected',
+        rejectionReason: 'Please provide a safe access point.',
+      )).valueOrNull!;
+      expect(rejected.registrationStatus, 'rejected');
+      expect(rejected.status, 'inactive');
+      expect(rejected.rejectionReason, 'Please provide a safe access point.');
+      final history = (await repository.getApprovalHistory(
+        administrator,
+        point.id,
+      )).valueOrNull!;
+      expect(history.first.rejectionReason, rejected.rejectionReason);
+    },
+  );
+
   test('validates required details and GPS coordinate pairs', () {
     expect(
       const FeedingPointModel(

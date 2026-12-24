@@ -20,6 +20,7 @@ final class FeedingPointModel implements BaseModel {
     this.feedingRequirements = 'Not recorded',
     this.locationPhoto,
     this.registrationStatus = 'pending',
+    this.rejectionReason,
     this.status = 'active',
     this.createdAt,
     this.updatedAt,
@@ -53,6 +54,7 @@ final class FeedingPointModel implements BaseModel {
   final String feedingRequirements;
   final Uint8List? locationPhoto;
   final String registrationStatus;
+  final String? rejectionReason;
   final String status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -81,6 +83,10 @@ final class FeedingPointModel implements BaseModel {
         registrationStatus: ModelConverters.requiredString(
           row,
           'registration_status',
+        ),
+        rejectionReason: ModelConverters.optionalString(
+          row,
+          'rejection_reason',
         ),
         status: ModelConverters.requiredString(row, 'status'),
         createdAt: ModelConverters.requiredDateTime(row, 'created_at'),
@@ -153,6 +159,7 @@ final class FeedingPointModel implements BaseModel {
     feedingRequirements: feedingRequirements,
     locationPhoto: locationPhoto,
     registrationStatus: registrationStatus,
+    rejectionReason: rejectionReason,
     status: status,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -175,6 +182,7 @@ final class FeedingPointModel implements BaseModel {
         ? null
         : base64Encode(locationPhoto!),
     'registration_status': registrationStatus,
+    'rejection_reason': rejectionReason,
     'status': status,
     'created_at': ModelConverters.dateTimeJson(createdAt),
     'updated_at': ModelConverters.dateTimeJson(updatedAt),
@@ -196,6 +204,7 @@ final class FeedingPointModel implements BaseModel {
     'feeding_requirements': feedingRequirements.trim(),
     'location_photo': locationPhoto,
     'registration_status': registrationStatus,
+    'rejection_reason': rejectionReason,
     'status': status,
     if (createdAt != null)
       'created_at': ModelConverters.dateTimeValue(createdAt!),
@@ -209,4 +218,54 @@ final class FeedingPointModel implements BaseModel {
     if (value is List<int>) return Uint8List.fromList(value);
     throw const FormatException('Expected image bytes in location_photo.');
   }
+}
+
+final class FeedingPointApprovalHistory {
+  const FeedingPointApprovalHistory({
+    required this.id,
+    required this.feedingPointId,
+    required this.actorUserId,
+    required this.registrationStatus,
+    required this.status,
+    required this.createdAt,
+    this.previousRegistrationStatus,
+    this.previousStatus,
+    this.rejectionReason,
+    this.actorName,
+  });
+
+  final String id;
+  final String feedingPointId;
+  final String actorUserId;
+  final String? previousRegistrationStatus;
+  final String registrationStatus;
+  final String? previousStatus;
+  final String status;
+  final String? rejectionReason;
+  final String? actorName;
+  final DateTime createdAt;
+
+  factory FeedingPointApprovalHistory.fromDatabaseRow(
+    Map<String, Object?> row,
+  ) => FeedingPointApprovalHistory(
+    id: ModelConverters.id(row),
+    feedingPointId: ModelConverters.requiredInt(
+      row,
+      'feeding_point_id',
+    ).toString(),
+    actorUserId: ModelConverters.requiredInt(row, 'actor_user_id').toString(),
+    previousRegistrationStatus: ModelConverters.optionalString(
+      row,
+      'previous_registration_status',
+    ),
+    registrationStatus: ModelConverters.requiredString(
+      row,
+      'registration_status',
+    ),
+    previousStatus: ModelConverters.optionalString(row, 'previous_status'),
+    status: ModelConverters.requiredString(row, 'status'),
+    rejectionReason: ModelConverters.optionalString(row, 'rejection_reason'),
+    actorName: ModelConverters.optionalString(row, 'actor_name'),
+    createdAt: ModelConverters.requiredDateTime(row, 'created_at'),
+  );
 }

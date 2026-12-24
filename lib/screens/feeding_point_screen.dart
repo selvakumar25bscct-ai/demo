@@ -321,6 +321,8 @@ class _FeedingPointDetails extends StatelessWidget {
           ),
           if (point.description case final description?)
             _DetailLine(label: 'Description', value: description),
+          if (point.rejectionReason case final reason?)
+            _DetailLine(label: 'Rejection reason', value: reason),
           const SizedBox(height: AppConstants.spacingMd),
           AppButton(
             label: 'Edit and resubmit',
@@ -370,7 +372,7 @@ class _StatusChip extends StatelessWidget {
         colorScheme.onPrimaryContainer,
       ),
       'rejected' => (
-        'Needs changes',
+        'Rejected',
         colorScheme.errorContainer,
         colorScheme.onErrorContainer,
       ),

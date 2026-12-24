@@ -22,7 +22,7 @@ void main() {
       await service.initialize();
       expect(service.isInitialized, isTrue);
       final database = await service.database;
-      expect(await database.getVersion(), 3);
+      expect(await database.getVersion(), 4);
 
       final tables = await database.rawQuery(
         "SELECT name FROM sqlite_master "
@@ -34,6 +34,7 @@ void main() {
           'users',
           'auth_user_links',
           'feeding_points',
+          'feeding_point_approval_history',
           'feeding_schedules',
           'volunteer_assignments',
           'feeding_reports',
@@ -54,6 +55,7 @@ void main() {
           'idx_auth_user_links_email',
           'idx_feeding_points_auth_creator_status',
           'idx_feeding_points_name_address',
+          'idx_feeding_point_approval_history_point_date',
           'idx_feeding_schedules_point_start',
           'idx_assignments_volunteer_status',
           'idx_supply_requests_status_date',
@@ -335,7 +337,7 @@ void main() {
     });
     final upgraded = await service.database;
 
-    expect(await upgraded.getVersion(), 3);
+    expect(await upgraded.getVersion(), 4);
     expect(
       (await upgraded.query(
         'users',
@@ -397,7 +399,7 @@ void main() {
     final upgraded = await service.database;
     final point = (await upgraded.query('feeding_points')).single;
 
-    expect(await upgraded.getVersion(), 3);
+    expect(await upgraded.getVersion(), 4);
     expect(point['name'], 'Legacy point');
     expect(point['animal_type'], 'Other');
     expect(point['animal_count'], 0);

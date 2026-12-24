@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Versioned SQLite schema for StraySpark's persistent application data.
 abstract final class DatabaseSchema {
-  static const int version = 3;
+  static const int version = 4;
 
   static const String _timestampDefault =
       "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))";
@@ -56,6 +56,7 @@ abstract final class DatabaseSchema {
       location_photo BLOB,
       registration_status TEXT NOT NULL DEFAULT 'approved'
         CHECK (registration_status IN ('pending', 'approved', 'rejected')),
+      rejection_reason TEXT,
       status TEXT NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'inactive', 'needs_attention')),
       created_at TEXT NOT NULL DEFAULT $_timestampDefault,
@@ -66,6 +67,29 @@ abstract final class DatabaseSchema {
         (latitude IS NULL AND longitude IS NULL) OR
         (latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180)
       )
+    )
+    ''',
+    '''
+    CREATE TABLE feeding_point_approval_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      feeding_point_id INTEGER NOT NULL,
+      actor_user_id INTEGER NOT NULL,
+      previous_registration_status TEXT
+        CHECK (previous_registration_status IS NULL OR
+          previous_registration_status IN ('pending', 'approved', 'rejected')),
+      registration_status TEXT NOT NULL
+        CHECK (registration_status IN ('pending', 'approved', 'rejected')),
+      previous_status TEXT
+        CHECK (previous_status IS NULL OR
+          previous_status IN ('active', 'inactive', 'needs_attention')),
+      status TEXT NOT NULL
+        CHECK (status IN ('active', 'inactive', 'needs_attention')),
+      rejection_reason TEXT,
+      created_at TEXT NOT NULL DEFAULT $_timestampDefault,
+      FOREIGN KEY (feeding_point_id) REFERENCES feeding_points(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+      FOREIGN KEY (actor_user_id) REFERENCES users(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
     )
     ''',
     '''
@@ -226,6 +250,8 @@ abstract final class DatabaseSchema {
         'ON feeding_points(created_by_auth_user_id, registration_status)',
     'CREATE INDEX idx_feeding_points_name_address '
         'ON feeding_points(lower(trim(name)), lower(trim(address)))',
+    'CREATE INDEX idx_feeding_point_approval_history_point_date '
+        'ON feeding_point_approval_history(feeding_point_id, created_at)',
     'CREATE INDEX idx_feeding_schedules_point_start '
         'ON feeding_schedules(feeding_point_id, scheduled_start)',
     'CREATE INDEX idx_feeding_schedules_status_start '
@@ -288,6 +314,88 @@ abstract final class DatabaseSchema {
         END
       ''');
     }
+    await createScheduleApprovalTriggers(database);
+  }
+
+  static Future<void> createScheduleApprovalTriggers(
+    DatabaseExecutor database,
+  ) async {
+    final schedulesTable = await database.rawQuery(
+      "SELECT name FROM sqlite_master "
+      "WHERE type = 'table' AND name = 'feeding_schedules'",
+    );
+    if (schedulesTable.isEmpty) return;
+    await database.execute('''
+      CREATE TRIGGER IF NOT EXISTS feeding_schedules_require_approved_point
+      BEFORE INSERT ON feeding_schedules
+      FOR EACH ROW
+      WHEN COALESCE((
+        SELECT registration_status = 'approved' AND status = 'active'
+        FROM feeding_points WHERE id = NEW.feeding_point_id
+      ), 0) = 0
+      BEGIN
+        SELECT RAISE(ABORT,
+          'Feeding point must be approved and active before scheduling.');
+      END
+    ''');
+    await database.execute('''
+      CREATE TRIGGER IF NOT EXISTS feeding_schedules_update_require_approved_point
+      BEFORE UPDATE ON feeding_schedules
+      FOR EACH ROW
+      WHEN COALESCE((
+        SELECT registration_status = 'approved' AND status = 'active'
+        FROM feeding_points WHERE id = NEW.feeding_point_id
+      ), 0) = 0
+      BEGIN
+        SELECT RAISE(ABORT,
+          'Feeding point must be approved and active before scheduling.');
+      END
+    ''');
+  }
+
+  static Future<void> migrateFeedingPointApprovals(Database database) async {
+    final columns = await database.rawQuery(
+      'PRAGMA table_info(feeding_points)',
+    );
+    if (!columns.any((column) => column['name'] == 'rejection_reason')) {
+      await database.execute(
+        'ALTER TABLE feeding_points ADD COLUMN rejection_reason TEXT',
+      );
+    }
+
+    await database.execute('''
+      CREATE TABLE IF NOT EXISTS feeding_point_approval_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        feeding_point_id INTEGER NOT NULL,
+        actor_user_id INTEGER NOT NULL,
+        previous_registration_status TEXT
+          CHECK (previous_registration_status IS NULL OR
+            previous_registration_status IN ('pending', 'approved', 'rejected')),
+        registration_status TEXT NOT NULL
+          CHECK (registration_status IN ('pending', 'approved', 'rejected')),
+        previous_status TEXT
+          CHECK (previous_status IS NULL OR
+            previous_status IN ('active', 'inactive', 'needs_attention')),
+        status TEXT NOT NULL
+          CHECK (status IN ('active', 'inactive', 'needs_attention')),
+        rejection_reason TEXT,
+        created_at TEXT NOT NULL DEFAULT $_timestampDefault,
+        FOREIGN KEY (feeding_point_id) REFERENCES feeding_points(id)
+          ON UPDATE CASCADE ON DELETE RESTRICT,
+        FOREIGN KEY (actor_user_id) REFERENCES users(id)
+          ON UPDATE CASCADE ON DELETE RESTRICT
+      )
+    ''');
+    await database.execute(
+      'CREATE INDEX IF NOT EXISTS '
+      'idx_feeding_point_approval_history_point_date '
+      'ON feeding_point_approval_history(feeding_point_id, created_at)',
+    );
+    await database.execute(
+      "UPDATE feeding_points SET status = 'inactive' "
+      "WHERE registration_status != 'approved'",
+    );
+    await createScheduleApprovalTriggers(database);
   }
 
   static Future<void> createAuthUserLinks(DatabaseExecutor database) async {

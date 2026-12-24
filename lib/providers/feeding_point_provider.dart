@@ -21,6 +21,22 @@ final class FeedingPointProvider extends BaseProvider {
     return result;
   }
 
+  Future<Result<List<FeedingPointModel>>> loadForAdministrator(
+    AuthUser user,
+  ) async {
+    final result = await runGuarded(() => repository.getForAdministrator(user));
+    if (result case Success<List<FeedingPointModel>>(:final value)) {
+      _feedingPoints = value;
+      notifyListeners();
+    }
+    return result;
+  }
+
+  Future<Result<List<FeedingPointApprovalHistory>>> loadApprovalHistory(
+    AuthUser user,
+    String feedingPointId,
+  ) => runGuarded(() => repository.getApprovalHistory(user, feedingPointId));
+
   Future<Result<FeedingPointModel>> saveForUser(
     AuthUser user,
     FeedingPointModel item,
@@ -31,17 +47,59 @@ final class FeedingPointProvider extends BaseProvider {
           : repository.updateForUser(user, item),
     );
     if (result case Success<FeedingPointModel>(:final value)) {
-      _feedingPoints =
-          [
-            for (final existing in _feedingPoints)
-              if (existing.id != value.id) existing,
-            value,
-          ]..sort(
-            (first, second) =>
-                int.parse(second.id).compareTo(int.parse(first.id)),
-          );
-      notifyListeners();
+      _replacePoint(value);
     }
     return result;
+  }
+
+  Future<Result<FeedingPointModel>> reviewForAdministrator(
+    AuthUser user,
+    String feedingPointId, {
+    required String registrationStatus,
+    String? rejectionReason,
+  }) async {
+    final result = await runGuarded(
+      () => repository.reviewForAdministrator(
+        user,
+        feedingPointId,
+        registrationStatus: registrationStatus,
+        rejectionReason: rejectionReason,
+      ),
+    );
+    if (result case Success<FeedingPointModel>(:final value)) {
+      _replacePoint(value);
+    }
+    return result;
+  }
+
+  Future<Result<FeedingPointModel>> updateStatusForAdministrator(
+    AuthUser user,
+    String feedingPointId, {
+    required String status,
+  }) async {
+    final result = await runGuarded(
+      () => repository.updateStatusForAdministrator(
+        user,
+        feedingPointId,
+        status: status,
+      ),
+    );
+    if (result case Success<FeedingPointModel>(:final value)) {
+      _replacePoint(value);
+    }
+    return result;
+  }
+
+  void _replacePoint(FeedingPointModel value) {
+    _feedingPoints =
+        [
+          for (final existing in _feedingPoints)
+            if (existing.id != value.id) existing,
+          value,
+        ]..sort(
+          (first, second) =>
+              int.parse(second.id).compareTo(int.parse(first.id)),
+        );
+    notifyListeners();
   }
 }

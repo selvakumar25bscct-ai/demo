@@ -17,6 +17,20 @@ final class FeedingPointRepository extends SqliteRepository<FeedingPointModel> {
     'Unable to load feeding point registrations.',
   );
 
+  Future<Result<List<FeedingPointModel>>> getForAdministrator(AuthUser user) =>
+      _run(
+        () => _feedingPointService.getForAdministrator(user),
+        'Unable to load submitted feeding points.',
+      );
+
+  Future<Result<List<FeedingPointApprovalHistory>>> getApprovalHistory(
+    AuthUser user,
+    String feedingPointId,
+  ) => _run(
+    () => _feedingPointService.getApprovalHistory(user, feedingPointId),
+    'Unable to load feeding point approval history.',
+  );
+
   Future<Result<FeedingPointModel>> createForUser(
     AuthUser user,
     FeedingPointModel item,
@@ -31,6 +45,34 @@ final class FeedingPointRepository extends SqliteRepository<FeedingPointModel> {
   ) => _run(
     () => _feedingPointService.updateForUser(user, item),
     'Unable to update the feeding point.',
+  );
+
+  Future<Result<FeedingPointModel>> reviewForAdministrator(
+    AuthUser user,
+    String feedingPointId, {
+    required String registrationStatus,
+    String? rejectionReason,
+  }) => _run(
+    () => _feedingPointService.reviewForAdministrator(
+      user,
+      feedingPointId,
+      registrationStatus: registrationStatus,
+      rejectionReason: rejectionReason,
+    ),
+    'Unable to save the feeding point review.',
+  );
+
+  Future<Result<FeedingPointModel>> updateStatusForAdministrator(
+    AuthUser user,
+    String feedingPointId, {
+    required String status,
+  }) => _run(
+    () => _feedingPointService.updateStatusForAdministrator(
+      user,
+      feedingPointId,
+      status: status,
+    ),
+    'Unable to update the feeding point status.',
   );
 
   Future<Result<T>> _run<T>(
