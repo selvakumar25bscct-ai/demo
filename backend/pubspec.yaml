@@ -1,0 +1,11 @@
+name: strayspark_auth_server
+description: Minimal Dart authentication API for StraySpark.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.4
+
+dependencies: {bcrypt: ^1.2.2, crypto: ^3.0.8, mailer: ^7.4.0, shelf: ^1.4.3, shelf_router: ^1.1.5, sqlite3: ^3.9.4}
+
+dev_dependencies: {lints: ^6.1.0, test: ^1.34.0}

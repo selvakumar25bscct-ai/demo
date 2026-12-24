@@ -1,0 +1,49 @@
+name: strayspark
+description: "StraySpark Android application built with Flutter and Dart."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+
+  # Location access (GPS coordinates and location service status).
+  geolocator: ^14.2.0
+
+  # Camera capture and gallery image selection.
+  image_picker: ^1.2.4
+
+  # Runtime permission checks and requests for Android.
+  permission_handler: ^13.1.1
+
+  # Local SQLite database persistence and safe path joining.
+  sqflite: ^2.4.8
+  path: ^1.9.1
+  shared_preferences: ^2.5.6
+  http: ^1.7.0
+  flutter_secure_storage: ^11.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.8
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/icons/
+
+  # Custom fonts are not bundled yet; Material Design 3 uses the system
+  # Roboto typeface on Android. Add local font files under assets/fonts/
+  # and declare them here if custom typography is needed later.
+  # fonts:
+  #   - family: CustomFont
+  #     fonts:
+  #       - asset: assets/fonts/CustomFont-Regular.ttf
