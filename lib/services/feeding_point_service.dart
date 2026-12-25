@@ -3,6 +3,7 @@ import 'package:strayspark/core/errors/app_exception.dart';
 import 'package:strayspark/models/auth_session.dart';
 import 'package:strayspark/models/dashboard_role.dart';
 import 'package:strayspark/models/feeding_point_model.dart';
+import 'package:strayspark/services/notification_service.dart';
 import 'package:strayspark/services/sqlite_entity_service.dart';
 
 final class FeedingPointService extends SqliteEntityService<FeedingPointModel> {
@@ -24,6 +25,18 @@ final class FeedingPointService extends SqliteEntityService<FeedingPointModel> {
       );
       return rows.map(fromDatabaseRow).toList(growable: false);
     });
+  }
+
+  Future<List<FeedingPointModel>> getApproved() async {
+    final database = await databaseService.database;
+    final rows = await database.query(
+      tableName,
+      where:
+          "registration_status = 'approved' AND status = 'active' "
+          'AND latitude IS NOT NULL AND longitude IS NOT NULL',
+      orderBy: 'name COLLATE NOCASE ASC',
+    );
+    return rows.map(fromDatabaseRow).toList(growable: false);
   }
 
   Future<FeedingPointModel> createForUser(
@@ -48,6 +61,16 @@ final class FeedingPointService extends SqliteEntityService<FeedingPointModel> {
         ..remove('id')
         ..['registration_status'] = 'pending';
       final id = await transaction.insert(tableName, row);
+      await NotificationWriter.notifyRole(
+        transaction,
+        role: 'administrator',
+        category: 'general',
+        title: 'New feeding point submitted',
+        body: '${user.fullName} submitted "${submission.name}" for review.',
+        relatedEntityType: 'feeding_point',
+        relatedEntityId: id,
+        excludingUserId: localUserId,
+      );
       final rows = await transaction.query(
         tableName,
         where: 'id = ?',
@@ -55,6 +78,105 @@ final class FeedingPointService extends SqliteEntityService<FeedingPointModel> {
         limit: 1,
       );
       return fromDatabaseRow(rows.single);
+    });
+  }
+
+  Future<List<FeedingPointModel>> getAllForAdmin(AuthUser admin) async {
+    if (admin.role != DashboardRole.administrator) {
+      throw const AuthorizationException(
+        'Only administrators can review all feeding points.',
+      );
+    }
+    final database = await databaseService.database;
+    await _ensureLocalUser(database, admin);
+    final rows = await database.rawQuery('''
+      SELECT *
+      FROM $tableName
+      ORDER BY
+        CASE registration_status
+          WHEN 'pending' THEN 0
+          WHEN 'approved' THEN 1
+          ELSE 2
+        END,
+        id DESC
+    ''');
+    return rows.map(fromDatabaseRow).toList(growable: false);
+  }
+
+  Future<FeedingPointModel> reviewFeedingPoint({
+    required AuthUser admin,
+    required String feedingPointId,
+    required bool approve,
+    String? reason,
+  }) async {
+    if (admin.role != DashboardRole.administrator) {
+      throw const AuthorizationException(
+        'Only administrators can approve or reject feeding points.',
+      );
+    }
+    final id = _parseFeedingPointId(feedingPointId);
+    final trimmedReason = reason?.trim().isEmpty == true ? null : reason?.trim();
+    if (!approve && trimmedReason == null) {
+      throw const ValidationException(
+        'Please provide a reason when rejecting a feeding point.',
+      );
+    }
+    final database = await databaseService.database;
+    return database.transaction((transaction) async {
+      final adminId = await _ensureLocalUser(transaction, admin);
+      final existingRows = await transaction.query(
+        tableName,
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (existingRows.isEmpty) {
+        throw NotFoundException('Feeding point not found.');
+      }
+      final existing = fromDatabaseRow(existingRows.single);
+      final newStatus = approve ? 'approved' : 'rejected';
+      await transaction.update(
+        tableName,
+        {
+          'registration_status': newStatus,
+          'review_note': trimmedReason,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      await transaction.insert('activity_logs', {
+        'actor_user_id': adminId,
+        'action': approve ? 'feeding_point_approved' : 'feeding_point_rejected',
+        'entity_type': 'feeding_point',
+        'entity_id': id,
+        'details': approve
+            ? 'Approved feeding point "${existing.name}".'
+            : 'Rejected feeding point "${existing.name}": $trimmedReason',
+      });
+      final creatorId = int.tryParse(existing.createdByUserId);
+      if (creatorId != null && creatorId > 0) {
+        await NotificationWriter.insertUnique(
+          transaction,
+          userId: creatorId,
+          category: 'general',
+          title: approve
+              ? 'Feeding point approved'
+              : 'Feeding point rejected',
+          body: approve
+              ? '"${existing.name}" has been approved and is now live on the map.'
+              : '"${existing.name}" was rejected: $trimmedReason',
+          relatedEntityType: 'feeding_point',
+          relatedEntityId: id,
+        );
+      }
+      final updatedRows = await transaction.query(
+        tableName,
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      return fromDatabaseRow(updatedRows.single);
     });
   }
 

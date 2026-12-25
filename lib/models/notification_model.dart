@@ -35,6 +35,16 @@ final class NotificationModel implements BaseModel {
   final DateTime? readAt;
   final DateTime? createdAt;
 
+  bool get isRead => readAt != null;
+
+  String get categoryLabel => switch (category) {
+    'assignment' => 'Assignment',
+    'schedule' => 'Schedule',
+    'supply_request' => 'Supply',
+    'feeding_report' => 'Feeding report',
+    _ => 'General',
+  };
+
   factory NotificationModel.fromDatabaseRow(Map<String, Object?> row) =>
       NotificationModel(
         id: ModelConverters.id(row),

@@ -35,6 +35,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    lint {
+        // Avoid AGP/Lint JavaDocParser crash on JDK 17 (List.removeLast).
+        checkReleaseBuilds = false
+    }
 }
 
 kotlin {

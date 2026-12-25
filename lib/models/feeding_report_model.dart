@@ -10,6 +10,12 @@ final class FeedingReportModel implements BaseModel {
     this.notes,
     this.foodAmountGrams,
     this.photoUri,
+    this.startedAt,
+    this.completedAt,
+    this.verificationStatus = 'pending',
+    this.verificationNote,
+    this.reviewedByUserId,
+    this.reviewedAt,
     this.reportedAt,
     this.createdAt,
     this.updatedAt,
@@ -20,6 +26,11 @@ final class FeedingReportModel implements BaseModel {
     'partial',
     'unable_to_complete',
   };
+  static const Set<String> verificationStatuses = {
+    'pending',
+    'approved',
+    'flagged',
+  };
 
   @override
   final String id;
@@ -29,6 +40,12 @@ final class FeedingReportModel implements BaseModel {
   final String? notes;
   final double? foodAmountGrams;
   final String? photoUri;
+  final DateTime? startedAt;
+  final DateTime? completedAt;
+  final String verificationStatus;
+  final String? verificationNote;
+  final String? reviewedByUserId;
+  final DateTime? reviewedAt;
   final DateTime? reportedAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -46,6 +63,13 @@ final class FeedingReportModel implements BaseModel {
     notes: ModelConverters.optionalString(row, 'notes'),
     foodAmountGrams: ModelConverters.optionalDouble(row, 'food_amount_grams'),
     photoUri: ModelConverters.optionalString(row, 'photo_uri'),
+    startedAt: ModelConverters.optionalDateTime(row, 'started_at'),
+    completedAt: ModelConverters.optionalDateTime(row, 'completed_at'),
+    verificationStatus:
+        ModelConverters.optionalString(row, 'verification_status') ?? 'pending',
+    verificationNote: ModelConverters.optionalString(row, 'verification_note'),
+    reviewedByUserId: ModelConverters.optionalId(row, 'reviewed_by_user_id'),
+    reviewedAt: ModelConverters.optionalDateTime(row, 'reviewed_at'),
     reportedAt: ModelConverters.requiredDateTime(row, 'reported_at'),
     createdAt: ModelConverters.requiredDateTime(row, 'created_at'),
     updatedAt: ModelConverters.requiredDateTime(row, 'updated_at'),
@@ -61,6 +85,18 @@ final class FeedingReportModel implements BaseModel {
     }
     if (!outcomes.contains(outcome)) {
       return 'Choose a supported feeding report outcome.';
+    }
+    if (!verificationStatuses.contains(verificationStatus)) {
+      return 'Choose a supported feeding report verification status.';
+    }
+    if (verificationStatus == 'flagged' &&
+        (verificationNote == null || verificationNote!.trim().isEmpty)) {
+      return 'A reason is required when a report is flagged.';
+    }
+    final reviewerId = reviewedByUserId;
+    if (reviewerId != null &&
+        ModelConverters.databaseIdOrNull(reviewerId) == null) {
+      return 'A valid report reviewer ID is required.';
     }
     if (foodAmountGrams != null &&
         (!foodAmountGrams!.isFinite || foodAmountGrams! < 0)) {
@@ -78,6 +114,12 @@ final class FeedingReportModel implements BaseModel {
     'notes': notes,
     'food_amount_grams': foodAmountGrams,
     'photo_uri': photoUri,
+    'started_at': ModelConverters.dateTimeJson(startedAt),
+    'completed_at': ModelConverters.dateTimeJson(completedAt),
+    'verification_status': verificationStatus,
+    'verification_note': verificationNote,
+    'reviewed_by_user_id': reviewedByUserId,
+    'reviewed_at': ModelConverters.dateTimeJson(reviewedAt),
     'reported_at': ModelConverters.dateTimeJson(reportedAt),
     'created_at': ModelConverters.dateTimeJson(createdAt),
     'updated_at': ModelConverters.dateTimeJson(updatedAt),
@@ -92,6 +134,10 @@ final class FeedingReportModel implements BaseModel {
     'notes': notes?.trim(),
     'food_amount_grams': foodAmountGrams,
     'photo_uri': photoUri,
+    if (startedAt != null)
+      'started_at': ModelConverters.dateTimeValue(startedAt!),
+    if (completedAt != null)
+      'completed_at': ModelConverters.dateTimeValue(completedAt!),
     if (reportedAt != null)
       'reported_at': ModelConverters.dateTimeValue(reportedAt!),
     if (createdAt != null)

@@ -1,5 +1,10 @@
+export 'analytics_provider.dart';
 export 'base_provider.dart';
 export 'feeding_point_provider.dart';
 export 'auth_provider.dart';
+export 'notification_provider.dart';
 export 'onboarding_provider.dart';
 export 'profile_provider.dart';
+export 'volunteer_management_provider.dart';
+export 'schedule_provider.dart';
+export 'supply_inventory_provider.dart';

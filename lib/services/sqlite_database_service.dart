@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:strayspark/services/database_schema.dart';
 import 'package:strayspark/services/database_service.dart';
 
-/// Persistent, versioned SQLite connection for the StraySpark mobile app.
+/// Persistent, versioned SQLite connection for the StraySpark app.
 final class SqliteDatabaseService implements DatabaseService {
   SqliteDatabaseService({this.factory, this._databasePath});
 
@@ -95,6 +95,20 @@ final class SqliteDatabaseService implements DatabaseService {
           await DatabaseSchema.createAuthUserLinks(database);
         case 3:
           await DatabaseSchema.migrateFeedingPoints(database);
+        case 4:
+          await DatabaseSchema.migrateFeedingSchedules(database);
+        case 5:
+          await DatabaseSchema.migrateVolunteerTaskStatuses(database);
+        case 6:
+          await DatabaseSchema.migrateFeedingExecution(database);
+        case 7:
+          await DatabaseSchema.migrateFeedingReportVerification(database);
+        case 8:
+          await DatabaseSchema.migrateFoodInventory(database);
+        case 9:
+          await DatabaseSchema.migrateSupplyRequestsAndDeliveries(database);
+        case 10:
+          await DatabaseSchema.migrateLocalAuth(database);
         default:
           throw StateError(
             'No database migration exists for version $version.',

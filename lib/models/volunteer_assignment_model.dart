@@ -8,6 +8,7 @@ final class VolunteerAssignmentModel implements BaseModel {
     required this.volunteerUserId,
     required this.assignedByUserId,
     this.status = 'assigned',
+    this.taskStatus = 'assigned',
     this.assignedAt,
     this.createdAt,
     this.updatedAt,
@@ -20,6 +21,15 @@ final class VolunteerAssignmentModel implements BaseModel {
     'completed',
     'cancelled',
   };
+  static const Set<String> taskStatuses = {
+    'available',
+    'assigned',
+    'accepted',
+    'in_progress',
+    'completed',
+    'missed',
+    'cancelled',
+  };
 
   @override
   final String id;
@@ -27,6 +37,7 @@ final class VolunteerAssignmentModel implements BaseModel {
   final String volunteerUserId;
   final String assignedByUserId;
   final String status;
+  final String taskStatus;
   final DateTime? assignedAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -44,6 +55,9 @@ final class VolunteerAssignmentModel implements BaseModel {
           'assigned_by_user_id',
         ).toString(),
         status: ModelConverters.requiredString(row, 'status'),
+        taskStatus:
+            ModelConverters.optionalString(row, 'task_status') ??
+            ModelConverters.requiredString(row, 'status'),
         assignedAt: ModelConverters.requiredDateTime(row, 'assigned_at'),
         createdAt: ModelConverters.requiredDateTime(row, 'created_at'),
         updatedAt: ModelConverters.requiredDateTime(row, 'updated_at'),
@@ -63,6 +77,9 @@ final class VolunteerAssignmentModel implements BaseModel {
     if (!statuses.contains(status)) {
       return 'Choose a supported assignment status.';
     }
+    if (!taskStatuses.contains(taskStatus)) {
+      return 'Choose a supported volunteer task status.';
+    }
     return null;
   }
 
@@ -73,6 +90,7 @@ final class VolunteerAssignmentModel implements BaseModel {
     'volunteer_user_id': volunteerUserId,
     'assigned_by_user_id': assignedByUserId,
     'status': status,
+    'task_status': taskStatus,
     'assigned_at': ModelConverters.dateTimeJson(assignedAt),
     'created_at': ModelConverters.dateTimeJson(createdAt),
     'updated_at': ModelConverters.dateTimeJson(updatedAt),
@@ -85,6 +103,7 @@ final class VolunteerAssignmentModel implements BaseModel {
     'volunteer_user_id': ModelConverters.databaseId(volunteerUserId),
     'assigned_by_user_id': ModelConverters.databaseId(assignedByUserId),
     'status': status,
+    'task_status': taskStatus,
     if (assignedAt != null)
       'assigned_at': ModelConverters.dateTimeValue(assignedAt!),
     if (createdAt != null)

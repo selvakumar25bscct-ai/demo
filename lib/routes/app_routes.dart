@@ -16,6 +16,14 @@ abstract final class AppRoutes {
   static const String volunteerDashboard = '/dashboard/volunteer';
   static const String communityMemberDashboard = '/dashboard/community-member';
   static const String feedingPoints = '/feeding-points';
+  static const String feedingMap = '/feeding-map';
+  static const String volunteers = '/volunteers';
+  static const String profile = '/profile';
+  static const String feedingSchedules = '/feeding-schedules';
+  static const String foodInventory = '/food-inventory';
+  static const String supplyRequests = '/supply-requests';
+  static const String notifications = '/notifications';
+  static const String analytics = '/analytics';
 
   static String dashboardFor(DashboardRole role) => switch (role) {
     DashboardRole.administrator => administratorDashboard,

@@ -9,14 +9,61 @@ final class FeedingPointProvider extends BaseProvider {
 
   final FeedingPointRepository repository;
   List<FeedingPointModel> _feedingPoints = const [];
+  List<FeedingPointModel> _approvedFeedingPoints = const [];
 
   List<FeedingPointModel> get feedingPoints => _feedingPoints;
+  List<FeedingPointModel> get approvedFeedingPoints => _approvedFeedingPoints;
 
   Future<Result<List<FeedingPointModel>>> loadForUser(AuthUser user) async {
     final result = await runGuarded(() => repository.getForUser(user));
     if (result case Success<List<FeedingPointModel>>(:final value)) {
       _feedingPoints = value;
       notifyListeners();
+    }
+    return result;
+  }
+
+  Future<Result<List<FeedingPointModel>>> loadApproved() async {
+    final result = await runGuarded(() => repository.getApproved());
+    if (result case Success<List<FeedingPointModel>>(:final value)) {
+      _approvedFeedingPoints = value;
+      notifyListeners();
+    }
+    return result;
+  }
+
+  Future<Result<List<FeedingPointModel>>> loadAllForAdmin(
+    AuthUser admin,
+  ) async {
+    final result = await runGuarded(() => repository.getAllForAdmin(admin));
+    if (result case Success<List<FeedingPointModel>>(:final value)) {
+      _feedingPoints = value;
+      notifyListeners();
+    }
+    return result;
+  }
+
+  Future<Result<FeedingPointModel>> reviewFeedingPoint({
+    required AuthUser admin,
+    required String feedingPointId,
+    required bool approve,
+    String? reason,
+  }) async {
+    final result = await runGuarded(
+      () => repository.reviewFeedingPoint(
+        admin: admin,
+        feedingPointId: feedingPointId,
+        approve: approve,
+        reason: reason,
+      ),
+    );
+    if (result case Success<FeedingPointModel>(:final value)) {
+      _feedingPoints = [
+        for (final existing in _feedingPoints)
+          if (existing.id == value.id) value else existing,
+      ];
+      notifyListeners();
+      await loadApproved();
     }
     return result;
   }

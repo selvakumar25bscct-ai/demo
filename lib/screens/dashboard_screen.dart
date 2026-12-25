@@ -1,15 +1,29 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:strayspark/constants/app_constants.dart';
+import 'package:strayspark/core/errors/app_exception.dart';
 import 'package:strayspark/dev/dashboard_preview_data.dart';
 import 'package:strayspark/models/dashboard_role.dart';
+import 'package:strayspark/models/feeding_completion_model.dart';
+import 'package:strayspark/providers/analytics_provider.dart';
 import 'package:strayspark/providers/auth_provider.dart';
 import 'package:strayspark/providers/feeding_point_provider.dart';
+import 'package:strayspark/providers/notification_provider.dart';
 import 'package:strayspark/providers/profile_provider.dart';
+import 'package:strayspark/providers/supply_inventory_provider.dart';
+import 'package:strayspark/providers/volunteer_management_provider.dart';
+import 'package:strayspark/providers/schedule_provider.dart';
 import 'package:strayspark/routes/app_routes.dart';
+import 'package:strayspark/screens/analytics_dashboard_screen.dart';
 import 'package:strayspark/screens/feeding_point_screen.dart';
+import 'package:strayspark/screens/feeding_map_screen.dart';
 import 'package:strayspark/screens/profile_screen.dart';
+import 'package:strayspark/screens/volunteer_management_screen.dart';
+import 'package:strayspark/screens/feeding_schedule_screen.dart';
+import 'package:strayspark/screens/food_inventory_screen.dart';
 import 'package:strayspark/widgets/app_card.dart';
+import 'package:strayspark/widgets/app_error_state.dart';
 import 'package:strayspark/widgets/app_empty_state.dart';
 import 'package:strayspark/widgets/app_scaffold.dart';
 import 'package:strayspark/widgets/dashboard_bar_chart.dart';
@@ -21,12 +35,22 @@ class DashboardScreen extends StatefulWidget {
     required this.authProvider,
     required this.feedingPointProvider,
     required this.profileProvider,
+    this.volunteerManagementProvider,
+    this.scheduleProvider,
+    this.supplyInventoryProvider,
+    this.notificationProvider,
+    this.analyticsProvider,
   });
 
   final DashboardRole role;
   final AuthProvider authProvider;
   final FeedingPointProvider feedingPointProvider;
   final ProfileProvider profileProvider;
+  final VolunteerManagementProvider? volunteerManagementProvider;
+  final ScheduleProvider? scheduleProvider;
+  final SupplyInventoryProvider? supplyInventoryProvider;
+  final NotificationProvider? notificationProvider;
+  final AnalyticsProvider? analyticsProvider;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -43,12 +67,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     widget.authProvider.addListener(_handleSessionChange);
+    _loadDashboardStatistics();
+    _loadUnreadNotifications();
   }
 
   @override
   void dispose() {
     widget.authProvider.removeListener(_handleSessionChange);
     super.dispose();
+  }
+
+  void _loadUnreadNotifications() {
+    final user = widget.authProvider.currentUser;
+    final provider = widget.notificationProvider;
+    if (user == null || provider == null) return;
+    unawaited(provider.refreshUnreadCount(user));
+  }
+
+  void _loadDashboardStatistics() {
+    final provider = widget.volunteerManagementProvider;
+    final user = widget.authProvider.currentUser;
+    if (user == null) return;
+    if (provider != null &&
+        (user.role == DashboardRole.administrator ||
+            user.role == DashboardRole.volunteer)) {
+      unawaited(provider.loadDashboardStatistics(user));
+    }
+    if (user.role == DashboardRole.administrator &&
+        widget.analyticsProvider != null) {
+      unawaited(widget.analyticsProvider!.load(admin: user));
+    }
   }
 
   void _handleSessionChange() {
@@ -79,6 +127,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return AppScaffold(
       title: widget.role.label,
       actions: [
+        if (widget.notificationProvider != null)
+          AnimatedBuilder(
+            animation: widget.notificationProvider!,
+            builder: (context, _) {
+              final unread = widget.notificationProvider!.unreadCount;
+              return IconButton(
+                tooltip: 'Notifications',
+                onPressed: () async {
+                  await Navigator.of(context).pushNamed(AppRoutes.notifications);
+                  _loadUnreadNotifications();
+                },
+                icon: Badge.count(
+                  count: unread,
+                  isLabelVisible: unread > 0,
+                  child: const Icon(Icons.notifications_outlined),
+                ),
+              );
+            },
+          ),
         IconButton(
           tooltip: 'Feeding points',
           onPressed: () {
@@ -92,19 +159,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
           icon: const Icon(Icons.logout_rounded),
         ),
       ],
-      body: _DashboardTab(
-        role: widget.role,
-        authProvider: widget.authProvider,
-        feedingPointProvider: widget.feedingPointProvider,
-        profileProvider: widget.profileProvider,
-        destination: destinations[_selectedIndex],
-        preview: kDebugMode ? DashboardPreviewData.forRole(widget.role) : null,
-        onLogout: _signOut,
+      body: AnimatedBuilder(
+        animation: widget.volunteerManagementProvider ?? widget.authProvider,
+        builder: (context, _) => _DashboardTab(
+          role: widget.role,
+          authProvider: widget.authProvider,
+          feedingPointProvider: widget.feedingPointProvider,
+          profileProvider: widget.profileProvider,
+          volunteerManagementProvider: widget.volunteerManagementProvider,
+          scheduleProvider: widget.scheduleProvider,
+          supplyInventoryProvider: widget.supplyInventoryProvider,
+          analyticsProvider: widget.analyticsProvider,
+          destination: destinations[_selectedIndex],
+          preview: null,
+          dashboardStatistics:
+              widget.volunteerManagementProvider?.dashboardStatistics,
+          dashboardStatisticsError:
+              widget.volunteerManagementProvider?.dashboardStatisticsError,
+          isLoadingDashboardStatistics:
+              widget
+                  .volunteerManagementProvider
+                  ?.isLoadingDashboardStatistics ??
+              false,
+          onReloadDashboardStatistics: _loadDashboardStatistics,
+          onLogout: _signOut,
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
           setState(() => _selectedIndex = index);
+          if (destinations[index].label == 'Dashboard') {
+            _loadDashboardStatistics();
+          }
+          _loadUnreadNotifications();
         },
         destinations: [
           for (final destination in destinations)
@@ -125,6 +213,14 @@ class _DashboardTab extends StatelessWidget {
     required this.authProvider,
     required this.feedingPointProvider,
     required this.profileProvider,
+    this.volunteerManagementProvider,
+    this.scheduleProvider,
+    this.supplyInventoryProvider,
+    this.analyticsProvider,
+    required this.dashboardStatistics,
+    required this.dashboardStatisticsError,
+    required this.isLoadingDashboardStatistics,
+    required this.onReloadDashboardStatistics,
     required this.destination,
     required this.preview,
     required this.onLogout,
@@ -134,6 +230,14 @@ class _DashboardTab extends StatelessWidget {
   final AuthProvider authProvider;
   final FeedingPointProvider feedingPointProvider;
   final ProfileProvider profileProvider;
+  final VolunteerManagementProvider? volunteerManagementProvider;
+  final ScheduleProvider? scheduleProvider;
+  final SupplyInventoryProvider? supplyInventoryProvider;
+  final AnalyticsProvider? analyticsProvider;
+  final FeedingDashboardStatistics? dashboardStatistics;
+  final AppException? dashboardStatisticsError;
+  final bool isLoadingDashboardStatistics;
+  final VoidCallback onReloadDashboardStatistics;
   final _DashboardDestination destination;
   final DashboardPreviewData? preview;
   final Future<void> Function() onLogout;
@@ -145,6 +249,57 @@ class _DashboardTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_isOverview &&
+        role == DashboardRole.administrator &&
+        analyticsProvider != null) {
+      return AnalyticsDashboardScreen(
+        authProvider: authProvider,
+        analyticsProvider: analyticsProvider!,
+        showScaffold: false,
+      );
+    }
+    if ((destination.label == 'Schedules' || destination.label == 'Schedule') &&
+        scheduleProvider != null) {
+      return FeedingScheduleScreen(
+        authProvider: authProvider,
+        scheduleProvider: scheduleProvider!,
+        showScaffold: false,
+      );
+    }
+    if (destination.label == 'Supplies' && supplyInventoryProvider != null) {
+      return FoodInventoryScreen(
+        authProvider: authProvider,
+        inventoryProvider: supplyInventoryProvider!,
+        showScaffold: false,
+      );
+    }
+    if (destination.label == 'Volunteers' ||
+        destination.label == 'Activities') {
+      if (role == DashboardRole.administrator &&
+          destination.label == 'Volunteers' &&
+          volunteerManagementProvider != null) {
+        return VolunteerManagementScreen(
+          authProvider: authProvider,
+          volunteerManagementProvider: volunteerManagementProvider!,
+          showScaffold: false,
+        );
+      }
+      if (role == DashboardRole.volunteer &&
+          volunteerManagementProvider != null) {
+        return VolunteerManagementScreen(
+          authProvider: authProvider,
+          volunteerManagementProvider: volunteerManagementProvider!,
+          showScaffold: false,
+        );
+      }
+    }
+    if (destination.label == 'Nearby') {
+      return FeedingMapScreen(
+        authProvider: authProvider,
+        feedingPointProvider: feedingPointProvider,
+        showScaffold: false,
+      );
+    }
     if (_isFeedingPoints) {
       return FeedingPointScreen(
         authProvider: authProvider,
@@ -220,13 +375,57 @@ class _DashboardTab extends StatelessWidget {
 
   Widget _buildOverview(BuildContext context) {
     final data = preview;
+    if (dashboardStatisticsError != null) {
+      return AppErrorState(
+        title: 'Unable to load feeding statistics',
+        message: dashboardStatisticsError!.message,
+        onRetry: onReloadDashboardStatistics,
+      );
+    }
+    if (dashboardStatistics != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Live feeding statistics',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppConstants.spacingSm),
+          _DashboardMetricGrid(
+            metrics: [
+              DashboardPreviewMetric(
+                label: 'Completed feedings',
+                value: dashboardStatistics!.completedFeedings.toString(),
+              ),
+              DashboardPreviewMetric(
+                label: 'Active duties',
+                value: dashboardStatistics!.activeDuties.toString(),
+              ),
+              DashboardPreviewMetric(
+                label: 'Approved feeding points',
+                value: dashboardStatistics!.activeFeedingPoints.toString(),
+              ),
+              DashboardPreviewMetric(
+                label: 'Active volunteers',
+                value: dashboardStatistics!.activeVolunteers.toString(),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    if (isLoadingDashboardStatistics) {
+      return const Center(child: CircularProgressIndicator());
+    }
     if (data == null) {
-      return const AppEmptyState(
-        title: 'Dashboard data is not connected',
-        description:
-            'Live metrics and activity will appear here when StraySpark '
-            'services are connected.',
-        icon: Icons.insights_rounded,
+      return AppEmptyState(
+        title: role == DashboardRole.communityMember
+            ? 'Welcome to StraySpark'
+            : 'No activity recorded yet',
+        description: role == DashboardRole.communityMember
+            ? 'Explore approved feeding points on the Nearby tab or submit a new feeding location.'
+            : 'Start adding feeding points, schedules, and supply requests to see live statistics here.',
+        icon: Icons.pets_rounded,
       );
     }
 
@@ -543,6 +742,13 @@ List<_DashboardDestination> _destinationsFor(DashboardRole role) =>
           selectedIcon: Icons.groups_rounded,
           title: 'Volunteer coordination',
           description: 'Organize volunteer participation and community care.',
+        ),
+        _DashboardDestination(
+          label: 'Schedules',
+          icon: Icons.calendar_month_outlined,
+          selectedIcon: Icons.calendar_month_rounded,
+          title: 'Feeding schedules',
+          description: 'Create, assign, edit, and cancel feeding schedules.',
         ),
         _DashboardDestination(
           label: 'Supplies',

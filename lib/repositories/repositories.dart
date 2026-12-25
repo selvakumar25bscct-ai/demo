@@ -1,3 +1,4 @@
+export 'analytics_repository.dart';
 export 'base_repository.dart';
 export 'auth_repository.dart';
 export 'activity_log_repository.dart';
@@ -11,3 +12,4 @@ export 'schedule_repository.dart';
 export 'sqlite_repository.dart';
 export 'supply_repository.dart';
 export 'user_repository.dart';
+export 'volunteer_management_repository.dart';

@@ -36,6 +36,8 @@ class _AuthTextFieldState extends State<AuthTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return TextFormField(
       controller: widget.controller,
       keyboardType: widget.keyboardType,
@@ -43,6 +45,8 @@ class _AuthTextFieldState extends State<AuthTextField> {
       autofillHints: widget.autofillHints,
       obscureText: widget.isPassword && _obscureText,
       maxLines: widget.maxLines,
+      cursorColor: colorScheme.primary,
+      style: theme.textTheme.bodyLarge?.copyWith(color: colorScheme.onSurface),
       validator: widget.validator,
       decoration: InputDecoration(
         labelText: widget.label,

@@ -65,6 +65,7 @@ void main() {
         createdByUserId: admin.id,
         name: 'Maple Street',
         address: '10 Maple Street',
+        registrationStatus: 'approved',
         latitude: 40.1,
         longitude: -73.9,
       ),
@@ -113,6 +114,7 @@ void main() {
       SupplyInventoryModel(
         feedingPointId: feedingPoint.id,
         itemName: 'Dry food',
+        category: 'dry_food',
         quantity: 5,
         unit: 'bag',
         lowStockThreshold: 1,
@@ -162,7 +164,7 @@ void main() {
     final fetchedSchedule = (await scheduleRepository.getById(schedule.id))
         .valueOrNull;
     expect(fetchedSchedule?.scheduledStart, DateTime.utc(2027, 1, 1, 17));
-    expect((await activityRepository.getAll()).valueOrNull, hasLength(1));
+    expect((await activityRepository.getAll()).valueOrNull, hasLength(2));
   });
 
   test(

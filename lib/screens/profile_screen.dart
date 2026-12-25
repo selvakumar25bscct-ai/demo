@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -134,10 +133,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     late final Uint8List bytes;
     try {
       bytes = await image.readAsBytes();
-    } on FileSystemException {
+    } on PlatformException {
       if (mounted) _showMessage('Unable to read the selected photo.');
       return;
-    } on PlatformException {
+    } on Exception {
       if (mounted) _showMessage('Unable to read the selected photo.');
       return;
     }

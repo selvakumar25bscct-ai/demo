@@ -117,6 +117,56 @@ void main() {
     },
   );
 
+  test('loads only approved active feeding points with coordinates', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'strayspark-approved-map-',
+    );
+    final databaseService = _databaseAt(directory);
+    addTearDown(() async {
+      await databaseService.close();
+      await directory.delete(recursive: true);
+    });
+    final repository = FeedingPointRepository(
+      service: FeedingPointService(databaseService: databaseService),
+    );
+    final user = _user('member-1', 'member@example.org');
+
+    await repository.createForUser(
+      user,
+      FeedingPointModel(
+        name: 'Pending Point',
+        address: '1 Pending Road',
+        latitude: 40.1,
+        longitude: -73.9,
+      ),
+    );
+
+    final database = await databaseService.database;
+    await database.rawInsert(
+      '''
+      INSERT INTO feeding_points
+        (created_by_user_id, name, address, latitude, longitude,
+         animal_type, animal_count, feeding_requirements,
+         registration_status, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'approved', 'active')
+      ''',
+      [
+        1,
+        'Real Approved Point',
+        '2 Approved Road',
+        40.2,
+        -73.8,
+        'Cats',
+        4,
+        'Water',
+      ],
+    );
+
+    final approved = await repository.getApproved();
+    expect(approved.valueOrNull, hasLength(1));
+    expect(approved.valueOrNull!.single.name, 'Real Approved Point');
+  });
+
   test('validates required details and GPS coordinate pairs', () {
     expect(
       const FeedingPointModel(

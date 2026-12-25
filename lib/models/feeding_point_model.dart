@@ -20,7 +20,9 @@ final class FeedingPointModel implements BaseModel {
     this.feedingRequirements = 'Not recorded',
     this.locationPhoto,
     this.registrationStatus = 'pending',
+    this.reviewNote,
     this.status = 'active',
+    this.lastFedAt,
     this.createdAt,
     this.updatedAt,
   });
@@ -53,7 +55,9 @@ final class FeedingPointModel implements BaseModel {
   final String feedingRequirements;
   final Uint8List? locationPhoto;
   final String registrationStatus;
+  final String? reviewNote;
   final String status;
+  final DateTime? lastFedAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -82,7 +86,9 @@ final class FeedingPointModel implements BaseModel {
           row,
           'registration_status',
         ),
+        reviewNote: ModelConverters.optionalString(row, 'review_note'),
         status: ModelConverters.requiredString(row, 'status'),
+        lastFedAt: ModelConverters.optionalDateTime(row, 'last_fed_at'),
         createdAt: ModelConverters.requiredDateTime(row, 'created_at'),
         updatedAt: ModelConverters.requiredDateTime(row, 'updated_at'),
       );
@@ -153,7 +159,9 @@ final class FeedingPointModel implements BaseModel {
     feedingRequirements: feedingRequirements,
     locationPhoto: locationPhoto,
     registrationStatus: registrationStatus,
+    reviewNote: reviewNote,
     status: status,
+    lastFedAt: lastFedAt,
     createdAt: createdAt,
     updatedAt: updatedAt,
   );
@@ -175,7 +183,9 @@ final class FeedingPointModel implements BaseModel {
         ? null
         : base64Encode(locationPhoto!),
     'registration_status': registrationStatus,
+    'review_note': reviewNote,
     'status': status,
+    'last_fed_at': ModelConverters.dateTimeJson(lastFedAt),
     'created_at': ModelConverters.dateTimeJson(createdAt),
     'updated_at': ModelConverters.dateTimeJson(updatedAt),
   };
@@ -196,7 +206,10 @@ final class FeedingPointModel implements BaseModel {
     'feeding_requirements': feedingRequirements.trim(),
     'location_photo': locationPhoto,
     'registration_status': registrationStatus,
+    'review_note': reviewNote,
     'status': status,
+    if (lastFedAt != null)
+      'last_fed_at': ModelConverters.dateTimeValue(lastFedAt!),
     if (createdAt != null)
       'created_at': ModelConverters.dateTimeValue(createdAt!),
     if (updatedAt != null)

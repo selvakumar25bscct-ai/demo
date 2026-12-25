@@ -1,5 +1,6 @@
 export 'base_model.dart';
 export 'activity_log_model.dart';
+export 'analytics_model.dart';
 export 'auth_session.dart';
 export 'dashboard_role.dart';
 export 'feeding_point_model.dart';
@@ -7,8 +8,11 @@ export 'feeding_report_model.dart';
 export 'feeding_schedule_model.dart';
 export 'notification_model.dart';
 export 'profile_activity.dart';
+export 'supply_delivery_model.dart';
 export 'supply_inventory_model.dart';
 export 'supply_request_model.dart';
+export 'supply_stock_movement_model.dart';
 export 'user_role.dart';
 export 'user_model.dart';
 export 'volunteer_assignment_model.dart';
+export 'volunteer_management_model.dart';
