@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compass Planisphere — Celestial Navigation Game</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-crest" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32">
+            <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.7"/>
+            <polygon points="18,3 21.5,14.5 33,18 21.5,21.5 18,33 14.5,21.5 3,18 14.5,14.5" fill="currentColor" opacity="0.9"/>
+            <circle cx="18" cy="18" r="3" fill="#080f1f"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Compass Planisphere</h1>
+          <p class="subtitle">Celestial Astrolabe &amp; Star Navigation</p>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Game modes">
+        <button class="mode-btn active" data-mode="hunt" role="tab" aria-selected="true">Star Hunt</button>
+        <button class="mode-btn" data-mode="bearing" role="tab" aria-selected="false">Bearing Match</button>
+        <button class="mode-btn" data-mode="explore" role="tab" aria-selected="false">Explore</button>
+      </nav>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="hudScore">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Streak</span>
+          <span class="stat-value" id="hudStreak">0</span>
+        </div>
+        <div class="stat-pill" id="hudTimerWrap">
+          <span class="stat-label">Time</span>
+          <span class="stat-value" id="hudTimer">60s</span>
+        </div>
+        <button class="icon-btn" id="btnSound" title="Toggle sound effects" aria-label="Toggle sound effects" aria-pressed="true">
+          <span id="soundIcon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-layout">
+      <!-- Interactive Planisphere Canvas -->
+      <section class="stage-panel" aria-label="Interactive compass planisphere">
+        <div class="canvas-frame">
+          <canvas id="planisphereCanvas" width="760" height="760" tabindex="0" aria-label="Compass Planisphere sky chart"></canvas>
+
+          <!-- Overlay Start / Summary Card -->
+          <div class="overlay-card" id="overlayCard">
+            <div class="overlay-inner">
+              <div class="overlay-badge" id="overlayBadge">CELESTIAL CHALLENGE</div>
+              <h2 id="overlayTitle">Align the Brass Compass</h2>
+              <p id="overlayDesc">
+                Rotate the <strong>Sky Wheel</strong> to turn the heavens, aim the <strong>Compass Sight</strong> at the target star or bearing, and lock your fix before time runs out.
+              </p>
+              <div class="overlay-metrics" id="overlayMetrics" hidden>
+                <div><span id="finalScore">0</span><small>Score</small></div>
+                <div><span id="finalHits">0</span><small>Found</small></div>
+                <div><span id="finalBest">0</span><small>Best</small></div>
+              </div>
+              <button class="primary-btn" id="btnStart">Start Navigation</button>
+              <p class="overlay-tip">Drag sky to aim · Drag outer ring to rotate stars · Keys: WASD / Arrows, Q/E, Space</p>
+            </div>
+          </div>
+
+          <!-- Toast feedback banner -->
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="drag-bar">
+          <span class="drag-hint" id="dragHint">Inner dial: Aim compass sight &nbsp;·&nbsp; Outer ring: Spin date/time wheel</span>
+          <div class="touch-toggle" role="group" aria-label="Drag target">
+            <button class="chip-btn active" data-drag="aim" id="dragAimBtn">Aim Sight</button>
+            <button class="chip-btn" data-drag="sky" id="dragSkyBtn">Spin Sky</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Side Instrument Panel -->
+      <aside class="side-panel">
+        <!-- Mission Card -->
+        <section class="panel-card mission-card" id="missionCard">
+          <div class="card-header">
+            <span class="card-kicker" id="missionKicker">ACTIVE MISSION</span>
+            <span class="round-tag" id="roundTag">Round 1</span>
+          </div>
+          <h2 class="mission-title" id="missionTitle">Ready to Chart</h2>
+          <p class="mission-clue" id="missionClue">Press Start Navigation to receive your first celestial target.</p>
+          <div class="mission-meta" id="missionMeta">
+            <div><span class="meta-label">Constellation</span><span class="meta-value" id="metaConst">—</span></div>
+            <div><span class="meta-label">Hint Bearing</span><span class="meta-value" id="metaHint">—</span></div>
+          </div>
+          <div class="mission-actions">
+            <button class="primary-btn full" id="btnLock" disabled>Lock Bearing</button>
+            <button class="secondary-btn" id="btnHint" disabled>Hint</button>
+            <button class="secondary-btn" id="btnSkip" disabled>Skip</button>
+          </div>
+        </section>
+
+        <!-- Explore Inspector Card -->
+        <section class="panel-card inspector-card" id="inspectorCard" hidden>
+          <div class="card-header">
+            <span class="card-kicker">STAR INSPECTOR</span>
+            <span class="round-tag" id="inspectType">Free View</span>
+          </div>
+          <h2 class="mission-title" id="inspectName">Hover or Click a Star</h2>
+          <p class="mission-clue" id="inspectDesc">Click any bright star or constellation marker on the planisphere to view its celestial data and compass bearing.</p>
+          <div class="mission-meta">
+            <div><span class="meta-label">Constellation</span><span class="meta-value" id="inspectConst">—</span></div>
+            <div><span class="meta-label">Magnitude</span><span class="meta-value" id="inspectMag">—</span></div>
+            <div><span class="meta-label">Azimuth</span><span class="meta-value" id="inspectAz">—</span></div>
+            <div><span class="meta-label">Altitude</span><span class="meta-value" id="inspectAlt">—</span></div>
+          </div>
+        </section>
+
+        <!-- Compass Telemetry Readout -->
+        <section class="panel-card readout-card">
+          <div class="card-header">
+            <span class="card-kicker">COMPASS READOUT</span>
+            <span class="cardinal-badge" id="readoutCardinal">N</span>
+          </div>
+          <div class="readout-grid">
+            <div class="readout-box">
+              <span class="readout-label">Azimuth</span>
+              <span class="readout-value" id="readoutAz">000°</span>
+            </div>
+            <div class="readout-box">
+              <span class="readout-label">Altitude</span>
+              <span class="readout-value" id="readoutAlt">45°</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Sky Wheel Date & Time -->
+        <section class="panel-card wheel-card">
+          <div class="card-header">
+            <span class="card-kicker">SKY WHEEL (DATE &amp; TIME)</span>
+            <button class="link-btn" id="btnNow">Now</button>
+          </div>
+
+          <div class="slider-group">
+            <label for="dateSlider">
+              <span>Date</span>
+              <strong id="dateLabel">Dec 29</strong>
+            </label>
+            <input type="range" id="dateSlider" min="0" max="364" value="362">
+          </div>
+
+          <div class="slider-group">
+            <label for="timeSlider">
+              <span>Local Time</span>
+              <strong id="timeLabel">21:00</strong>
+            </label>
+            <input type="range" id="timeSlider" min="0" max="1439" step="5" value="1260">
+          </div>
+
+          <div class="lst-row">
+            <span>Sidereal Angle</span>
+            <code id="lstLabel">0.0h</code>
+          </div>
+        </section>
+
+        <!-- Display Toggles -->
+        <section class="panel-card toggles-card">
+          <span class="card-kicker">CHART LAYERS</span>
+          <div class="toggle-grid">
+            <label class="toggle-item">
+              <input type="checkbox" id="toggleLines" checked>
+              <span>Constellation Lines</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="toggleLabels" checked>
+              <span>Star Labels</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="toggleGrid" checked>
+              <span>Altitude Grid</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="toggleMilky" checked>
+              <span>Milky Way</span>
+            </label>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
