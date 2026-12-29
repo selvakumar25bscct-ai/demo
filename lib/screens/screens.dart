@@ -5,7 +5,17 @@ export 'home_screen.dart';
 export 'dashboard_role_selection_screen.dart';
 export 'dashboard_screen.dart';
 export 'feeding_point_screen.dart';
+<<<<<<< HEAD
 export 'feeding_point_approval_screen.dart';
+=======
+export 'feeding_map_screen.dart';
+export 'volunteer_management_screen.dart';
+export 'feeding_schedule_screen.dart';
+export 'food_inventory_screen.dart';
+export 'supply_requests_screen.dart';
+export 'notifications_screen.dart';
+export 'analytics_dashboard_screen.dart';
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
 export 'login_screen.dart';
 export 'registration_screen.dart';
 export 'forgot_password_screen.dart';

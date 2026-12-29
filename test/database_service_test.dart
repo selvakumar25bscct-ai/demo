@@ -22,7 +22,11 @@ void main() {
       await service.initialize();
       expect(service.isInitialized, isTrue);
       final database = await service.database;
+<<<<<<< HEAD
       expect(await database.getVersion(), 4);
+=======
+      expect(await database.getVersion(), 10);
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
 
       final tables = await database.rawQuery(
         "SELECT name FROM sqlite_master "
@@ -38,10 +42,15 @@ void main() {
           'feeding_schedules',
           'volunteer_assignments',
           'feeding_reports',
+          'feeding_report_photos',
           'supply_inventory',
+          'supply_stock_movements',
           'supply_requests',
+          'supply_deliveries',
           'notifications',
           'activity_logs',
+          'local_auth_profiles',
+          'local_auth_sessions',
         ]),
       );
 
@@ -58,7 +67,12 @@ void main() {
           'idx_feeding_point_approval_history_point_date',
           'idx_feeding_schedules_point_start',
           'idx_assignments_volunteer_status',
+          'idx_feeding_report_photos_report',
+          'idx_feeding_reports_verification_status',
+          'idx_inventory_stock_level',
+          'idx_stock_movements_item_date',
           'idx_supply_requests_status_date',
+          'idx_supply_deliveries_date',
           'idx_notifications_user_unread',
           'idx_activity_logs_entity_date',
         ]),
@@ -337,7 +351,11 @@ void main() {
     });
     final upgraded = await service.database;
 
+<<<<<<< HEAD
     expect(await upgraded.getVersion(), 4);
+=======
+    expect(await upgraded.getVersion(), 10);
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
     expect(
       (await upgraded.query(
         'users',
@@ -399,14 +417,172 @@ void main() {
     final upgraded = await service.database;
     final point = (await upgraded.query('feeding_points')).single;
 
+<<<<<<< HEAD
     expect(await upgraded.getVersion(), 4);
+=======
+    expect(await upgraded.getVersion(), 10);
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
     expect(point['name'], 'Legacy point');
     expect(point['animal_type'], 'Other');
+    expect(point['last_fed_at'], isNull);
     expect(point['animal_count'], 0);
     expect(point['feeding_requirements'], 'Not recorded');
     expect(point['registration_status'], 'approved');
     expect(point['location_photo'], isNull);
   });
+
+  test(
+    'version 5 databases migrate feeding execution and verification',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('strayspark-db-');
+      final databasePath = path.join(directory.path, 'strayspark-test.db');
+      final oldDatabase = await databaseFactoryFfi.openDatabase(
+        databasePath,
+        options: OpenDatabaseOptions(
+          version: 5,
+          onCreate: (database, _) async {
+            await database.execute(
+              'CREATE TABLE users (id INTEGER PRIMARY KEY)',
+            );
+            await database.execute(
+              'CREATE TABLE feeding_points (id INTEGER PRIMARY KEY)',
+            );
+            await database.execute(
+              'CREATE TABLE volunteer_assignments (id INTEGER PRIMARY KEY)',
+            );
+            await database.execute(
+              'CREATE TABLE feeding_reports '
+              '(id INTEGER PRIMARY KEY, reported_at TEXT)',
+            );
+            await database.insert('feeding_reports', {
+              'id': 42,
+              'reported_at': '2026-06-01T10:00:00.000Z',
+            });
+          },
+        ),
+      );
+      await oldDatabase.close();
+
+      final service = _serviceAt(directory);
+      addTearDown(() async {
+        await service.close();
+        await directory.delete(recursive: true);
+      });
+      final upgraded = await service.database;
+
+      expect(await upgraded.getVersion(), 10);
+      expect(
+        (await upgraded.rawQuery('PRAGMA table_info(feeding_points)'))
+            .map((column) => column['name']),
+        contains('last_fed_at'),
+      );
+      expect(
+        (await upgraded.rawQuery('PRAGMA table_info(volunteer_assignments)'))
+            .map((column) => column['name']),
+        contains('started_at'),
+      );
+      expect(
+        (await upgraded.rawQuery('PRAGMA table_info(feeding_reports)'))
+            .map((column) => column['name']),
+        containsAll([
+          'started_at',
+          'completed_at',
+          'verification_status',
+          'verification_note',
+          'reviewed_by_user_id',
+          'reviewed_at',
+        ]),
+      );
+      expect(
+        await upgraded.query(
+          'sqlite_master',
+          where: 'type = ? AND name = ?',
+          whereArgs: ['table', 'feeding_report_photos'],
+        ),
+        isNotEmpty,
+      );
+      final migratedReport = (await upgraded.query(
+        'feeding_reports',
+        where: 'id = ?',
+        whereArgs: [42],
+      )).single;
+      expect(migratedReport['verification_status'], 'pending');
+      expect(migratedReport['reported_at'], '2026-06-01T10:00:00.000Z');
+    },
+  );
+
+  test(
+    'version 7 inventory receives categories, expiry, and movement history',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('strayspark-db-');
+      final databasePath = path.join(directory.path, 'strayspark-test.db');
+      final oldDatabase = await databaseFactoryFfi.openDatabase(
+        databasePath,
+        options: OpenDatabaseOptions(
+          version: 7,
+          onCreate: (database, _) async {
+            await database.execute(
+              'CREATE TABLE users (id INTEGER PRIMARY KEY)',
+            );
+            await database.execute(
+              'CREATE TABLE feeding_points (id INTEGER PRIMARY KEY)',
+            );
+            await database.execute('''
+            CREATE TABLE supply_inventory (
+              id INTEGER PRIMARY KEY,
+              feeding_point_id INTEGER NOT NULL,
+              item_name TEXT NOT NULL,
+              quantity REAL NOT NULL,
+              unit TEXT NOT NULL,
+              low_stock_threshold REAL NOT NULL,
+              updated_by_user_id INTEGER NOT NULL,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL
+            )
+          ''');
+            await database.insert('supply_inventory', {
+              'id': 12,
+              'feeding_point_id': 3,
+              'item_name': 'Legacy kibble',
+              'quantity': 4,
+              'unit': 'kg',
+              'low_stock_threshold': 1,
+              'updated_by_user_id': 2,
+              'created_at': '2026-01-01T00:00:00.000Z',
+              'updated_at': '2026-01-01T00:00:00.000Z',
+            });
+          },
+        ),
+      );
+      await oldDatabase.close();
+
+      final service = _serviceAt(directory);
+      addTearDown(() async {
+        await service.close();
+        await directory.delete(recursive: true);
+      });
+      final upgraded = await service.database;
+      final item = (await upgraded.query(
+        'supply_inventory',
+        where: 'id = ?',
+        whereArgs: [12],
+      )).single;
+
+      expect(await upgraded.getVersion(), 10);
+      expect(item['item_name'], 'Legacy kibble');
+      expect(item['quantity'], 4);
+      expect(item['category'], 'other');
+      expect(item['expires_on'], isNull);
+      expect(
+        await upgraded.query(
+          'sqlite_master',
+          where: 'type = ? AND name = ?',
+          whereArgs: ['table', 'supply_stock_movements'],
+        ),
+        isNotEmpty,
+      );
+    },
+  );
 }
 
 SqliteDatabaseService _serviceAt(Directory directory) => SqliteDatabaseService(

@@ -19,6 +19,16 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Work around AGP Lint JavaDocParser NoSuchMethodError (List.removeLast) on JDK 17
+// inside third-party plugin lintVitalAnalyzeRelease tasks.
+subprojects {
+    tasks.configureEach {
+        if (name == "lintVitalAnalyzeRelease" || name == "lintVitalReportRelease" || name == "lintVitalRelease") {
+            enabled = false
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

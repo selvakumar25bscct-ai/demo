@@ -9,6 +9,7 @@ final class FeedingScheduleModel implements BaseModel {
     required this.scheduledStart,
     required this.scheduledEnd,
     this.notes,
+    this.frequency = 'once',
     this.status = 'scheduled',
     this.createdAt,
     this.updatedAt,
@@ -20,6 +21,7 @@ final class FeedingScheduleModel implements BaseModel {
     'completed',
     'cancelled',
   };
+  static const Set<String> frequencies = {'once', 'daily', 'weekly'};
 
   @override
   final String id;
@@ -28,6 +30,7 @@ final class FeedingScheduleModel implements BaseModel {
   final DateTime scheduledStart;
   final DateTime scheduledEnd;
   final String? notes;
+  final String frequency;
   final String status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -49,6 +52,7 @@ final class FeedingScheduleModel implements BaseModel {
         ),
         scheduledEnd: ModelConverters.requiredDateTime(row, 'scheduled_end'),
         notes: ModelConverters.optionalString(row, 'notes'),
+        frequency: ModelConverters.optionalString(row, 'frequency') ?? 'once',
         status: ModelConverters.requiredString(row, 'status'),
         createdAt: ModelConverters.requiredDateTime(row, 'created_at'),
         updatedAt: ModelConverters.requiredDateTime(row, 'updated_at'),
@@ -68,6 +72,9 @@ final class FeedingScheduleModel implements BaseModel {
     if (!statuses.contains(status)) {
       return 'Choose a supported schedule status.';
     }
+    if (!frequencies.contains(frequency)) {
+      return 'Choose a supported feeding frequency.';
+    }
     return null;
   }
 
@@ -79,6 +86,7 @@ final class FeedingScheduleModel implements BaseModel {
     'scheduled_start': ModelConverters.dateTimeValue(scheduledStart),
     'scheduled_end': ModelConverters.dateTimeValue(scheduledEnd),
     'notes': notes,
+    'frequency': frequency,
     'status': status,
     'created_at': ModelConverters.dateTimeJson(createdAt),
     'updated_at': ModelConverters.dateTimeJson(updatedAt),
@@ -92,10 +100,39 @@ final class FeedingScheduleModel implements BaseModel {
     'scheduled_start': ModelConverters.dateTimeValue(scheduledStart),
     'scheduled_end': ModelConverters.dateTimeValue(scheduledEnd),
     'notes': notes?.trim(),
+    'frequency': frequency,
     'status': status,
     if (createdAt != null)
       'created_at': ModelConverters.dateTimeValue(createdAt!),
     if (updatedAt != null)
       'updated_at': ModelConverters.dateTimeValue(updatedAt!),
   };
+}
+
+final class FeedingScheduleView {
+  const FeedingScheduleView({
+    required this.id,
+    required this.feedingPointId,
+    required this.feedingPointName,
+    required this.feedingPointAddress,
+    required this.scheduledStart,
+    required this.scheduledEnd,
+    required this.frequency,
+    required this.status,
+    this.notes,
+    this.assignedVolunteerIds = const [],
+    this.assignedVolunteerNames = const [],
+  });
+
+  final String id;
+  final String feedingPointId;
+  final String feedingPointName;
+  final String feedingPointAddress;
+  final DateTime scheduledStart;
+  final DateTime scheduledEnd;
+  final String frequency;
+  final String status;
+  final String? notes;
+  final List<String> assignedVolunteerIds;
+  final List<String> assignedVolunteerNames;
 }

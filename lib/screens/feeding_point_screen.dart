@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -8,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:strayspark/constants/app_constants.dart';
 import 'package:strayspark/core/result/result.dart';
 import 'package:strayspark/models/auth_session.dart';
+import 'package:strayspark/models/dashboard_role.dart';
 import 'package:strayspark/models/feeding_point_model.dart';
 import 'package:strayspark/providers/auth_provider.dart';
 import 'package:strayspark/providers/feeding_point_provider.dart';
+import 'package:strayspark/routes/app_routes.dart';
 import 'package:strayspark/widgets/app_button.dart';
 import 'package:strayspark/widgets/app_card.dart';
 import 'package:strayspark/widgets/app_empty_state.dart';
@@ -34,6 +35,11 @@ class FeedingPointScreen extends StatefulWidget {
 }
 
 class _FeedingPointScreenState extends State<FeedingPointScreen> {
+  String _adminFilter = 'all';
+
+  bool get _isAdmin =>
+      widget.authProvider.currentUser?.role == DashboardRole.administrator;
+
   @override
   void initState() {
     super.initState();
@@ -43,7 +49,11 @@ class _FeedingPointScreenState extends State<FeedingPointScreen> {
   Future<void> _load() async {
     final user = widget.authProvider.currentUser;
     if (user == null) return;
-    await widget.feedingPointProvider.loadForUser(user);
+    if (_isAdmin) {
+      await widget.feedingPointProvider.loadAllForAdmin(user);
+    } else {
+      await widget.feedingPointProvider.loadForUser(user);
+    }
   }
 
   @override
@@ -84,8 +94,13 @@ class _FeedingPointScreenState extends State<FeedingPointScreen> {
       );
     }
 
-    final points = widget.feedingPointProvider.feedingPoints;
-    final pendingCount = points
+    final allPoints = widget.feedingPointProvider.feedingPoints;
+    final points = _isAdmin && _adminFilter != 'all'
+        ? allPoints
+              .where((point) => point.registrationStatus == _adminFilter)
+              .toList(growable: false)
+        : allPoints;
+    final pendingCount = allPoints
         .where((point) => point.registrationStatus == 'pending')
         .length;
     return SingleChildScrollView(
@@ -113,6 +128,14 @@ class _FeedingPointScreenState extends State<FeedingPointScreen> {
             onPressed: () => _openForm(user),
           ),
           const SizedBox(height: AppConstants.spacingMd),
+          AppButton(
+            label: 'Explore approved feeding map',
+            icon: Icons.map_rounded,
+            expanded: true,
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRoutes.feedingMap),
+          ),
+          const SizedBox(height: AppConstants.spacingMd),
           AppCard(
             child: Row(
               children: [
@@ -123,7 +146,7 @@ class _FeedingPointScreenState extends State<FeedingPointScreen> {
                 const SizedBox(width: AppConstants.spacingSm),
                 Expanded(
                   child: Text(
-                    '${points.length} registered · $pendingCount awaiting approval',
+                    '${allPoints.length} registered · $pendingCount awaiting approval',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
@@ -136,6 +159,30 @@ class _FeedingPointScreenState extends State<FeedingPointScreen> {
             ),
           ),
           const SizedBox(height: AppConstants.spacingMd),
+          if (_isAdmin) ...[
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final filter in const [
+                    ('all', 'All'),
+                    ('pending', 'Pending'),
+                    ('approved', 'Approved'),
+                    ('rejected', 'Rejected'),
+                  ]) ...[
+                    FilterChip(
+                      label: Text(filter.$2),
+                      selected: _adminFilter == filter.$1,
+                      onSelected: (_) =>
+                          setState(() => _adminFilter = filter.$1),
+                    ),
+                    const SizedBox(width: AppConstants.spacingSm),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppConstants.spacingMd),
+          ],
           if (widget.feedingPointProvider.hasError) ...[
             Text(
               widget.feedingPointProvider.error!.message,
@@ -153,8 +200,11 @@ class _FeedingPointScreenState extends State<FeedingPointScreen> {
             for (final point in points) ...[
               _FeedingPointCard(
                 point: point,
+                isAdmin: _isAdmin,
                 onTap: () => _showDetails(point, user),
                 onEdit: () => _openForm(user, point),
+                onApprove: () => _reviewPoint(user, point, approve: true),
+                onReject: () => _openRejectPointDialog(user, point),
               ),
               const SizedBox(height: AppConstants.spacingMd),
             ],
@@ -207,18 +257,93 @@ class _FeedingPointScreenState extends State<FeedingPointScreen> {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
+
+  Future<void> _reviewPoint(
+    AuthUser admin,
+    FeedingPointModel point, {
+    required bool approve,
+    String? reason,
+  }) async {
+    final result = await widget.feedingPointProvider.reviewFeedingPoint(
+      admin: admin,
+      feedingPointId: point.id,
+      approve: approve,
+      reason: reason,
+    );
+    if (!mounted) return;
+    result.fold(
+      onSuccess: (_) => _showMessage(
+        approve
+            ? '"${point.name}" approved and added to the map.'
+            : '"${point.name}" rejected.',
+      ),
+      onFailure: (error) => _showMessage(error.message),
+    );
+  }
+
+  Future<void> _openRejectPointDialog(
+    AuthUser admin,
+    FeedingPointModel point,
+  ) async {
+    final controller = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Reject "${point.name}"'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Rejection reason',
+              hintText: 'Explain what needs to be corrected.',
+            ),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Please provide a reason.'
+                : null,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.of(dialogContext).pop(true);
+              }
+            },
+            child: const Text('Reject'),
+          ),
+        ],
+      ),
+    );
+    final reason = controller.text.trim();
+    controller.dispose();
+    if (confirmed != true || !mounted) return;
+    await _reviewPoint(admin, point, approve: false, reason: reason);
+  }
 }
 
 class _FeedingPointCard extends StatelessWidget {
   const _FeedingPointCard({
     required this.point,
+    required this.isAdmin,
     required this.onTap,
     required this.onEdit,
+    required this.onApprove,
+    required this.onReject,
   });
 
   final FeedingPointModel point;
+  final bool isAdmin;
   final VoidCallback onTap;
   final VoidCallback onEdit;
+  final VoidCallback onApprove;
+  final VoidCallback onReject;
 
   @override
   Widget build(BuildContext context) {
@@ -258,6 +383,36 @@ class _FeedingPointCard extends StatelessWidget {
                     ),
                     const SizedBox(height: AppConstants.spacingSm),
                     _StatusChip(status: point.registrationStatus),
+                    if (point.reviewNote != null &&
+                        point.reviewNote!.isNotEmpty) ...[
+                      const SizedBox(height: AppConstants.spacingXs),
+                      Text(
+                        'Review note: ${point.reviewNote}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.error,
+                        ),
+                      ),
+                    ],
+                    if (isAdmin && point.registrationStatus != 'approved') ...[
+                      const SizedBox(height: AppConstants.spacingSm),
+                      Wrap(
+                        spacing: AppConstants.spacingSm,
+                        runSpacing: AppConstants.spacingXs,
+                        children: [
+                          FilledButton.tonalIcon(
+                            onPressed: onApprove,
+                            icon: const Icon(Icons.check_rounded, size: 18),
+                            label: const Text('Approve'),
+                          ),
+                          if (point.registrationStatus != 'rejected')
+                            OutlinedButton.icon(
+                              onPressed: onReject,
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              label: const Text('Reject'),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -318,6 +473,10 @@ class _FeedingPointDetails extends StatelessWidget {
           _DetailLine(
             label: 'Feeding requirements',
             value: point.feedingRequirements,
+          ),
+          _DetailLine(
+            label: 'Last fed',
+            value: point.lastFedAt?.toLocal().toString() ?? 'Not recorded',
           ),
           if (point.description case final description?)
             _DetailLine(label: 'Description', value: description),
@@ -776,7 +935,7 @@ class _FeedingPointFormState extends State<_FeedingPointForm> {
       if (mounted) setState(() => _photoBytes = bytes);
     } on PlatformException {
       _showMessage('Unable to open or read the selected photo.');
-    } on FileSystemException {
+    } on Exception {
       _showMessage('Unable to read the selected photo.');
     } finally {
       if (mounted) setState(() => _isSelectingPhoto = false);

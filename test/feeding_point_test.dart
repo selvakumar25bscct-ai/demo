@@ -117,9 +117,15 @@ void main() {
     },
   );
 
+<<<<<<< HEAD
   test('administrator decisions persist reasons, history, status, and schedule access', () async {
     final directory = await Directory.systemTemp.createTemp(
       'strayspark-feeding-point-approval-',
+=======
+  test('loads only approved active feeding points with coordinates', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'strayspark-approved-map-',
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
     );
     final databaseService = _databaseAt(directory);
     addTearDown(() async {
@@ -129,6 +135,7 @@ void main() {
     final repository = FeedingPointRepository(
       service: FeedingPointService(databaseService: databaseService),
     );
+<<<<<<< HEAD
     final owner = _user('member-1', 'member@example.org');
     final administrator = AuthUser(
       id: 'admin-1',
@@ -265,6 +272,46 @@ void main() {
     },
   );
 
+=======
+    final user = _user('member-1', 'member@example.org');
+
+    await repository.createForUser(
+      user,
+      FeedingPointModel(
+        name: 'Pending Point',
+        address: '1 Pending Road',
+        latitude: 40.1,
+        longitude: -73.9,
+      ),
+    );
+
+    final database = await databaseService.database;
+    await database.rawInsert(
+      '''
+      INSERT INTO feeding_points
+        (created_by_user_id, name, address, latitude, longitude,
+         animal_type, animal_count, feeding_requirements,
+         registration_status, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'approved', 'active')
+      ''',
+      [
+        1,
+        'Real Approved Point',
+        '2 Approved Road',
+        40.2,
+        -73.8,
+        'Cats',
+        4,
+        'Water',
+      ],
+    );
+
+    final approved = await repository.getApproved();
+    expect(approved.valueOrNull, hasLength(1));
+    expect(approved.valueOrNull!.single.name, 'Real Approved Point');
+  });
+
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
   test('validates required details and GPS coordinate pairs', () {
     expect(
       const FeedingPointModel(

@@ -32,6 +32,7 @@ lib/
     notification_model.dart
     supply_inventory_model.dart
     supply_request_model.dart
+    supply_stock_movement_model.dart
     user_model.dart
     profile_activity.dart
     user_role.dart
@@ -72,6 +73,7 @@ lib/
     feeding_point_provider.dart
     onboarding_provider.dart
     profile_provider.dart
+    supply_inventory_provider.dart
     providers.dart
   routes/                   # Named routes and centralized route generation
     app_routes.dart
@@ -88,7 +90,11 @@ lib/
     dashboard_screen.dart
     profile_screen.dart
     feeding_point_screen.dart
+<<<<<<< HEAD
     feeding_point_approval_screen.dart
+=======
+    food_inventory_screen.dart
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
     onboarding_screen.dart
     splash_screen.dart
     welcome_screen.dart
@@ -180,9 +186,10 @@ UI (screens / widgets)
 ## Persistent Database
 
 - StraySpark uses the already-configured `sqflite` SQLite engine and the
-  app-managed database directory (`strayspark.db`). This is durable,
-  device-local storage; multi-device synchronization requires a future
-  network backend.
+  app-managed database directory (`strayspark.db`)   on Android. On the web,
+  `sqflite_common_ffi_web` runs SQLite through WebAssembly and persists the
+  database in IndexedDB. Browser data is local to its origin; multi-device
+  synchronization requires a network backend.
 - `SqliteDatabaseService` lazily opens and shares one connection, enables
   foreign keys and a busy timeout, supports idempotent close/reopen, and
   exposes the database to repositories. `DatabaseSchema.version` and its
@@ -209,8 +216,11 @@ UI (screens / widgets)
     assigned time, and timestamps.
   - `feeding_reports`: one report per assignment, reporter, outcome,
     optional notes/food quantity/photo, reported time, and timestamps.
-  - `supply_inventory`: feeding point, item, nonnegative quantity/unit,
-    low-stock threshold, updater, and timestamps.
+  - `supply_inventory`: feeding point, item/category, nonnegative quantity/unit,
+    low-stock threshold, optional expiry date, updater, and timestamps.
+  - `supply_stock_movements`: item snapshot, addition/usage amount and resulting
+    balance, acting user, optional notes, and timestamp. Deleted zero-stock
+    items keep their movement history through nullable item references.
   - `supply_requests`: feeding point, requester/reviewer, item quantity/unit,
     status, optional notes, request/resolution times, and timestamps.
   - `notifications`: recipient, category, required title/body, optional
@@ -222,7 +232,8 @@ UI (screens / widgets)
   duplicate inventory entries per point/item/unit. Foreign-key indexes support
   dashboard joins, schedule lookups, notifications, and audit history.
 - `sqflite_common_ffi` is dev-only and exercises the same schema with a real
-  SQLite engine in tests; it is not part of the application runtime.
+  SQLite engine in tests. `sqflite_common_ffi_web` is used only by the browser
+  target; mobile continues using the native `sqflite` engine.
 - Domain models convert SQLite integer IDs to string IDs at the application
   boundary and convert persisted timestamps to UTC `DateTime` values.
   `UserModel.toJson()` intentionally omits `password_hash`; it is included only
@@ -237,6 +248,13 @@ UI (screens / widgets)
   constraint. Location photographs are stored as bounded SQLite BLOBs.
   Authenticated accounts are linked to local user rows for existing foreign-key
   relationships using an auth-managed marker, never a copied password or token.
+- Inventory schema version 8 adds food categories, expiry dates, and stock
+  movement history. Administrators can view all inventory; other active
+  signed-in roles see inventory at approved active points. Only active
+  administrators can manage items or adjust stock.
+  Quantity changes and their movement/audit records commit in one transaction.
+  Direct quantity edits are rejected, usage cannot exceed available stock, and
+  deletion requires a zero balance.
 - `SqliteEntityService<T>` implements typed create/read/list/update/delete
   operations over a fixed table mapping. Domain services bind each model to its
   schema table; `SupplyService` exposes separate typed services for inventory

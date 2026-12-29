@@ -39,7 +39,7 @@ abstract final class AppTheme {
           brightness: brightness,
         ).copyWith(
           primary: primary,
-          onPrimary: AppColors.white,
+          onPrimary: isLight ? AppColors.white : const Color(0xFF0A2E1A),
           primaryContainer: isLight
               ? const Color(0xFFDDF2E5)
               : const Color(0xFF214C33),
@@ -83,6 +83,11 @@ abstract final class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: background,
       textTheme: textTheme,
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: colorScheme.primary,
+        selectionColor: colorScheme.primary.withValues(alpha: 0.28),
+        selectionHandleColor: colorScheme.primary,
+      ),
       iconTheme: IconThemeData(
         color: colorScheme.primary,
         size: AppConstants.iconSizeMd,
@@ -215,7 +220,14 @@ abstract final class AppTheme {
   }
 
   static TextTheme _textTheme(ColorScheme colorScheme) {
-    final base = Typography.material2021(colorScheme: colorScheme).black;
+    final typography = Typography.material2021(colorScheme: colorScheme);
+    final rawBase = colorScheme.brightness == Brightness.dark
+        ? typography.white
+        : typography.black;
+    final base = rawBase.apply(
+      bodyColor: colorScheme.onSurface,
+      displayColor: colorScheme.onSurface,
+    );
     return base.copyWith(
       displayLarge: base.displayLarge?.copyWith(
         fontWeight: FontWeight.w700,

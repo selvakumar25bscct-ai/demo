@@ -20,8 +20,13 @@ final class FeedingPointModel implements BaseModel {
     this.feedingRequirements = 'Not recorded',
     this.locationPhoto,
     this.registrationStatus = 'pending',
+<<<<<<< HEAD
     this.rejectionReason,
+=======
+    this.reviewNote,
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
     this.status = 'active',
+    this.lastFedAt,
     this.createdAt,
     this.updatedAt,
   });
@@ -54,8 +59,13 @@ final class FeedingPointModel implements BaseModel {
   final String feedingRequirements;
   final Uint8List? locationPhoto;
   final String registrationStatus;
+<<<<<<< HEAD
   final String? rejectionReason;
+=======
+  final String? reviewNote;
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
   final String status;
+  final DateTime? lastFedAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -84,11 +94,16 @@ final class FeedingPointModel implements BaseModel {
           row,
           'registration_status',
         ),
+<<<<<<< HEAD
         rejectionReason: ModelConverters.optionalString(
           row,
           'rejection_reason',
         ),
+=======
+        reviewNote: ModelConverters.optionalString(row, 'review_note'),
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
         status: ModelConverters.requiredString(row, 'status'),
+        lastFedAt: ModelConverters.optionalDateTime(row, 'last_fed_at'),
         createdAt: ModelConverters.requiredDateTime(row, 'created_at'),
         updatedAt: ModelConverters.requiredDateTime(row, 'updated_at'),
       );
@@ -159,8 +174,13 @@ final class FeedingPointModel implements BaseModel {
     feedingRequirements: feedingRequirements,
     locationPhoto: locationPhoto,
     registrationStatus: registrationStatus,
+<<<<<<< HEAD
     rejectionReason: rejectionReason,
+=======
+    reviewNote: reviewNote,
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
     status: status,
+    lastFedAt: lastFedAt,
     createdAt: createdAt,
     updatedAt: updatedAt,
   );
@@ -182,8 +202,13 @@ final class FeedingPointModel implements BaseModel {
         ? null
         : base64Encode(locationPhoto!),
     'registration_status': registrationStatus,
+<<<<<<< HEAD
     'rejection_reason': rejectionReason,
+=======
+    'review_note': reviewNote,
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
     'status': status,
+    'last_fed_at': ModelConverters.dateTimeJson(lastFedAt),
     'created_at': ModelConverters.dateTimeJson(createdAt),
     'updated_at': ModelConverters.dateTimeJson(updatedAt),
   };
@@ -204,8 +229,14 @@ final class FeedingPointModel implements BaseModel {
     'feeding_requirements': feedingRequirements.trim(),
     'location_photo': locationPhoto,
     'registration_status': registrationStatus,
+<<<<<<< HEAD
     'rejection_reason': rejectionReason,
+=======
+    'review_note': reviewNote,
+>>>>>>> 5344c40911ff2f0eabe8b962631308e3e4b2eac5
     'status': status,
+    if (lastFedAt != null)
+      'last_fed_at': ModelConverters.dateTimeValue(lastFedAt!),
     if (createdAt != null)
       'created_at': ModelConverters.dateTimeValue(createdAt!),
     if (updatedAt != null)
